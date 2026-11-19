@@ -12,5 +12,6 @@
   },
   "devDependencies": {
     "playwright": "^1.65.0"
-  }
+  },
+  "license": "MIT"
 }

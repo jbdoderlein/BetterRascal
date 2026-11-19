@@ -94,6 +94,8 @@ The IDE checks do not read runtime fixtures or sibling source directories.
 
 ## Hosting
 
+See [GitHub Pages setup](docs/GITHUB_PAGES.md) for deployment steps and the pending isolation prerequisite.
+
 Serve `dist/` through localhost or HTTPS. Supply these response headers:
 
 ```text
@@ -109,3 +111,8 @@ No remote service is required for evaluation.
 
 See [third-party notices](THIRD_PARTY.md) for the copied interface assets and licenses.
 Runtime and library notices remain in their packaged directories.
+
+## License
+
+Original project code is licensed under [MIT](LICENSE).
+Copied upstream code and assets retain their own licenses. See [third-party notices](THIRD_PARTY.md).
