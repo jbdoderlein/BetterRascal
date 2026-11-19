@@ -5,7 +5,7 @@ const path = require('node:path');
 const http = require('node:http');
 const {spawn} = require('node:child_process');
 const {once} = require('node:events');
-const {chromium} = require('playwright');
+const {chromium,firefox} = require('playwright');
 
 async function main() {
   const root=path.resolve(__dirname,'..');
@@ -23,7 +23,8 @@ async function main() {
   server.stderr.resume();
   let browser;
   try {
-    browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',args:['--no-sandbox']});
+    browser=process.argv.includes('--firefox') ? await firefox.launch({headless:true})
+      : await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',args:['--no-sandbox']});
     const page=await browser.newPage({viewport:{width:1440,height:900},acceptDownloads:true});
     const errors=[], requests=[];
     page.on('pageerror',error=>errors.push(error.message));
@@ -39,6 +40,9 @@ async function main() {
     const ready=()=>page.waitForFunction(()=>document.getElementById('status').textContent==='Ready');
     await ready();
     let checks=0;
+    assert.equal(await page.locator('.cm-editor').count(),1);
+    assert.equal(await page.evaluate(()=>typeof window.CodeMirror), 'undefined');
+    assert.equal(await page.evaluate(()=>typeof window.M), 'undefined');checks++;
     async function setModule(code) {
       await page.evaluate(code=>window.editors[window.current_editor()].setValue(code),code);
     }
@@ -74,6 +78,22 @@ async function main() {
     await page.locator('#userinput').press('Enter');
     await ready();
     await value('triple(3);','9');
+    const originalTab=await page.evaluate(()=>document.querySelector('#editor-files a.active').id);
+    await page.locator('#new').click();
+    await setModule('@synopsis{module Decoy {text}}\n/* module Other */\nmodule browser::SyntaxProbe\n');
+    assert.equal(await page.locator('#editor-files a.active > span').first().textContent(),'SyntaxProbe.rsc *');checks++;
+    assert.equal(await page.locator('.code-box:not([hidden]) .cm-content').getAttribute('aria-label'),'Module SyntaxProbe.rsc');checks++;
+    await page.evaluate(()=>{const editor=editors[current_editor()];editor.focus();editor.view.dispatch({selection:{anchor:editor.view.state.doc.length}});});
+    await page.keyboard.type('lex');
+    await page.keyboard.press('Control+Space');
+    await page.locator('.cm-tooltip-autocomplete').waitFor();
+    assert.ok((await page.locator('.cm-completionLabel').allTextContents()).includes('lexical'));checks++;
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Control+f');
+    await page.locator('.cm-search').waitFor();checks++;
+    await page.keyboard.press('Escape');
+    await page.locator('#editor-files a.active .close-tab').click();
+    await page.locator(`#${originalTab}`).click();
     const boxes=await page.locator('#box_1,#box_2').evaluateAll(nodes=>nodes.map(n=>{const r=n.getBoundingClientRect();return {left:r.left,top:r.top,width:r.width,height:r.height};}));
     assert.ok(boxes[0].left<boxes[1].left && Math.abs(boxes[0].top-boxes[1].top)<2);checks++;
     await page.locator('#resizer').focus();
@@ -83,7 +103,7 @@ async function main() {
     await value('int kept=40;','40');
     const source='module Main\n\npublic int factor=2;\nint multiply(int n)=n*factor;\nprivate int hidden()=factor;\n';
     await setModule(source);
-    await page.evaluate(()=>{const cm=editors[current_editor()];cm.focus();cm.setSelection({line:3,ch:0},{line:3,ch:5});});
+    await page.evaluate(()=>{const cm=editors[current_editor()];cm.focus();const from=cm.view.state.doc.line(4).from;cm.view.dispatch({selection:{anchor:from,head:from+5}});});
     await page.keyboard.press('Control+Enter');
     await ready();
     assert.deepEqual(await page.locator('.entry').last().locator('.diagnostic').allTextContents(),[]);checks++;
@@ -153,20 +173,20 @@ async function main() {
     assert.equal(download.suggestedFilename(),'Opened.rsc');checks++;
     await page.locator('#settings').click();
     await page.locator('#help').waitFor({state:'visible'});
-    await page.locator('#help .switch label').click();
+    assert.equal(await page.locator('#help').evaluate(dialog=>dialog.tagName==='DIALOG' && dialog.open && dialog.contains(document.activeElement)),true);checks++;
+    await page.locator('#layout-select').selectOption('V');
     const stacked=await page.locator('#box_1,#box_2').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().top));
     assert.ok(stacked[1]>stacked[0]);checks++;
-    await page.locator('#help .switch label').click();
+    await page.locator('#layout-select').selectOption('H');
     await page.locator('[data-zoom="editor:1"]').click();
     assert.equal(await page.evaluate(()=>document.documentElement.style.getPropertyValue('--editor-font-size')),'1.3em');checks++;
     await page.locator('[data-zoom="editor:-1"]').click();
-    // Materialize replaces the visible select, but the native change event is the application boundary.
     await page.locator('#theme-select').evaluate(select=>{select.value='mdn-like';select.dispatchEvent(new Event('change',{bubbles:true}));});
     assert.ok(await page.locator('#css_theme').getAttribute('href').then(href=>href.endsWith('mdn-like.css')));checks++;
     await page.locator('#theme-select').evaluate(select=>{select.value='material';select.dispatchEvent(new Event('change',{bubbles:true}));});
     await page.locator('#reset').click();
     await ready();
-    await page.locator('#help .modal-close').first().click();
+    await page.locator('[data-close-dialog=help]').first().click();
     await value('opened();','33');
     assert.match((await evaluate('kept;')).diagnostic.join('\n'),/UndeclaredVariable/);checks++;
     assert.deepEqual((await evaluate('import Content;')).diagnostic,[]);checks++;
@@ -189,6 +209,7 @@ async function main() {
     await value('opened();','33');
     let downloads=0;page.on('download',()=>downloads++);
     await setModule('// module Decoy\nmodule browser::Saved\nint saved()=44;');
+    await page.evaluate(()=>editors[current_editor()].focus());
     assert.equal(await page.locator('#editor-files a.active > span').first().textContent(),'Saved.rsc *');checks++;
     await page.keyboard.press('Control+s');
     assert.equal(await page.locator('#editor-files a.active > span').first().textContent(),'Saved.rsc');
@@ -254,11 +275,12 @@ async function main() {
     assert.deepEqual(await page.locator('.entry').last().locator('.diagnostic').allTextContents(),[]);
     assert.equal(await page.locator(`#${dependentTab}`).getAttribute('data-state'),'loaded');checks++;
     const artifacts=path.join(__dirname,'artifacts');fs.mkdirSync(artifacts,{recursive:true});
-    await page.screenshot({path:path.join(artifacts,'desktop.png'),fullPage:true});
+    await page.screenshot({path:path.join(artifacts,process.argv.includes('--firefox')?'desktop-firefox.png':'desktop.png'),fullPage:true});
     await page.setViewportSize({width:390,height:844});
     await page.waitForFunction(()=>{const r=document.querySelector('#editor-files a.active').getBoundingClientRect();return r.left>=-1 && r.right<=innerWidth+1;});
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));checks++;
-    await page.screenshot({path:path.join(artifacts,'mobile.png'),fullPage:true});
+    await page.waitForFunction(()=>{const r=document.getElementById('userinput').getBoundingClientRect();return r.top>=0 && r.bottom<=innerHeight;});checks++;
+    await page.screenshot({path:path.join(artifacts,process.argv.includes('--firefox')?'mobile-firefox.png':'mobile.png'),fullPage:true});
     assert.deepEqual(errors,[]);checks++;
     assert.ok(!requests.some(request=>/toplevel-|\.ml$/.test(request)));checks++;
     const unisolated=http.createServer((req,res)=>{
@@ -279,7 +301,7 @@ async function main() {
       await blocked.close();
     } finally {await new Promise(resolve=>unisolated.close(resolve));}
     const report={checks,browser:await browser.version(),errors,requests,contentEnabled};
-    fs.writeFileSync(path.join(artifacts,'results.json'),JSON.stringify(report,null,2)+'\n');
+    fs.writeFileSync(path.join(artifacts,process.argv.includes('--firefox')?'results-firefox.json':'results.json'),JSON.stringify(report,null,2)+'\n');
     console.log(JSON.stringify(report,null,2));
   } finally {
     if(browser)await browser.close();

@@ -103,3 +103,8 @@ Core protocol tests and language comparisons belong to the runtime repository un
 `tests/preview.cjs` checks the IDE preview with local Counter sources and the packaged Salix script.
 Run it through `npm run test:preview` after a build with the Salix pack and an SDK that supports interactive Content.
 The test configures the asset root explicitly and checks the resolved script URL.
+
+The editors are RascalEditor objects backed by CodeMirror 6.
+The page uses native dialog and select controls.
+Read `docs/UI_REDESIGN.md` for the editor interface and pinned UI reference.
+The static build uses the committed editor bundle. It does not require Node or Rust.

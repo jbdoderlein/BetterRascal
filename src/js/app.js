@@ -68,8 +68,18 @@
   let theme = read('theme', 'material');
   if (!themes.includes(theme)) theme = 'material';
   let autocomplete = read('autocomplete', 'false') === 'true';
-  const help = M.Modal.init($('help'));
-  const saveModal = M.Modal.init($('saveas'), { onOpenEnd: () => { $('saveas_text').focus(); $('saveas_text').select(); } });
+  const help = $('help');
+  const saveModal = $('saveas');
+  for (const button of document.querySelectorAll('[data-close-dialog]')) {
+    button.addEventListener('click', () => $(button.dataset.closeDialog).close());
+  }
+  for (const dialog of [help, saveModal]) {
+    dialog.addEventListener('click', event => {
+      if (event.target !== dialog) return;
+      const rect = dialog.getBoundingClientRect();
+      if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) dialog.close();
+    });
+  }
   function text(parent, className, value) {
     const node = document.createElement('pre');
     node.className = className;
@@ -107,36 +117,16 @@
   }
   // Read display metadata from editor tokens. The Rust parser still validates the module.
   function updateModuleName(file) {
-    const cm = editors[file.id], tokens = [];
-    let found = false;
-    for (let line = 0; line < cm.lineCount(); line++) {
-      for (const token of cm.getLineTokens(line, true)) {
-        if (token.type === 'comment' || token.type === 'meta' || !token.string.trim()) continue;
-        if (!found) {
-          if (token.string !== 'module' || token.type !== 'keyword') return;
-          found = true;
-        } else tokens.push(token.string);
-      }
-      if (found && tokens.length) break;
-    }
-    const parts = [];
-    let expectName = true;
-    for (const token of tokens) {
-      if (expectName) {
-        if (!/^\\?[A-Za-z_][A-Za-z0-9_-]*$/.test(token)) return;
-        parts.push(token.replace(/^\\/, '')); expectName = false;
-      } else {
-        if (token !== '::') break;
-        expectName = true;
-      }
-    }
-    if (!parts.length || expectName) return;
+    const cm = editors[file.id];
+    const moduleName = cm.getModuleName();
+    if (!moduleName) return;
+    const parts = moduleName.split('::');
     const name = `${parts.at(-1)}.rsc`;
     const uri = `workspace:///${parts.map(encodeURIComponent).join('/')}.rsc`;
     if (file.name !== name || file.source !== uri) {
       file.name = name; file.source = uri; file.loadedCode = null; file.errorCode = null;
       file.tab.querySelector('.close-tab').setAttribute('aria-label', `Close ${name}`);
-      cm.getTextArea().setAttribute('aria-label', `Module ${name}`);
+      cm.setLabel(`Module ${name}`);
     }
   }
   function activate(id) {
@@ -149,7 +139,7 @@
       file.tab.tabIndex = selected ? 0 : -1;
     }
     files.get(id).tab.scrollIntoView({block:'nearest',inline:'nearest'});
-    editors[id].refresh();
+    editors[id].requestMeasure();
     editors[id].focus();
     controls($('status').textContent);
   }
@@ -164,7 +154,7 @@
   function closeFile(id) {
     const file = files.get(id);
     if (editors[id].getValue() !== file.savedCode && !confirm(`Discard unsaved changes to ${file.name}?`)) return;
-    editors[id].toTextArea();
+    editors[id].destroy();
     file.item.remove(); file.panel.remove();
     delete editors[id]; files.delete(id);
     if (active === id) {
@@ -175,7 +165,7 @@
   function createFile(name, code, key = crypto.randomUUID()) {
     name = uniqueName(name);
     const id = fileId++, item = document.createElement('li');
-    item.className = 'tab onglet'; item.setAttribute('role', 'presentation');
+    item.className = 'tab'; item.setAttribute('role', 'presentation');
     const tab = document.createElement('a');
     tab.id = `tab-${id}`; tab.href = `#editor-${id}`; tab.setAttribute('role', 'tab'); tab.setAttribute('aria-controls', `editor-${id}`);
     const nameNode = document.createElement('span');
@@ -185,16 +175,14 @@
     close.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); event.stopPropagation(); closeFile(id); } });
     tab.append(nameNode, close); item.append(tab); $('editor-files').append(item);
     const panel = document.createElement('div'); panel.id = `editor-${id}`; panel.className = 'code-box'; panel.setAttribute('role', 'tabpanel'); panel.setAttribute('aria-labelledby', tab.id);
-    const area = document.createElement('textarea'); area.value = code; area.setAttribute('aria-label', `Module ${name}`); panel.append(area); $('editorCollection').append(panel);
-    const cm = editors[id] = CodeMirror.fromTextArea(area, {
-      mode: 'text/x-rascal', theme, lineNumbers: true, matchBrackets: true, autoCloseBrackets: true,
-      indentUnit: 2, tabSize: 2, lineWrapping: true,
-      extraKeys: { 'Ctrl-Enter': () => submit(false, true), 'Cmd-Enter': () => submit(false, true), 'Ctrl-Space': 'autocomplete', Tab: cm => cm.execCommand('insertSoftTab') },
-    });
+    $('editorCollection').append(panel);
     const file = { id, key, name, source: source(name), nameNode, item, tab, panel, savedCode: code, loadedCode: null, errorCode: null };
     files.set(id, file);
-    cm.on('change', () => { updateModuleName(file); label(file); });
-    cm.on('inputRead', (editor, change) => { if (autocomplete && change.origin === '+input' && /[a-zA-Z]$/.test(change.text.join(''))) editor.showHint({ completeSingle: false }); });
+    editors[id] = new RascalEditor(panel, {
+      value: code, label: `Module ${name}`, autocomplete,
+      onChange: () => { updateModuleName(file); label(file); },
+      onSubmit: () => submit(false, true), onSave: saveInBrowser,
+    });
     tab.addEventListener('click', event => { event.preventDefault(); activate(id); });
     tab.addEventListener('keydown', event => {
       if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
@@ -210,7 +198,7 @@
     createFile(name, `module ${name.slice(0, -4)}\n\n`);
   }
   function saveAs() {
-    saveTarget = active; $('saveas_text').value = files.get(active).name; saveModal.open();
+    saveTarget = active; $('saveas_text').value = files.get(active).name; saveModal.showModal(); $('saveas_text').focus(); $('saveas_text').select();
   }
   $('save-form').addEventListener('submit', event => {
     event.preventDefault();
@@ -401,45 +389,51 @@
     }
   });
   document.addEventListener('keydown', event => {
-    if (event.isComposing) return;
+    if (event.isComposing || event.defaultPrevented) return;
     const key = event.key.toLowerCase(), mod = event.ctrlKey || event.metaKey;
     if (mod && !event.altKey && key === 's') { event.preventDefault(); saveInBrowser(); }
     else if (mod && !event.altKey && key === 'o') { event.preventDefault(); $('file-upload').click(); }
     else if (mod && event.altKey && key === 'n') { event.preventDefault(); newFile(); }
     else if (event.ctrlKey && !event.metaKey && !event.altKey && key === 'c') {
       if (pending || worker?.busy) { event.preventDefault(); interrupt(); return; }
-      const selection = window.getSelection()?.toString() || (document.activeElement === command && command.selectionStart !== command.selectionEnd) || Object.values(editors).some(cm => cm.hasFocus() && cm.somethingSelected());
+      const selection = window.getSelection()?.toString() || (document.activeElement === command && command.selectionStart !== command.selectionEnd) || Object.values(editors).some(cm => cm.hasFocus() && cm.hasSelection());
       if (selection) return;
       if (document.activeElement === command) { event.preventDefault(); setInput(''); $('input-state').textContent = ''; historyIndex = history.length; draft = ''; controls($('status').textContent); }
     } else if (event.ctrlKey && !event.altKey && key === 'l' && document.activeElement === command) { event.preventDefault(); clear(); }
   });
+  $('editor-files').addEventListener('wheel', event => {
+    if (!event.deltaY || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+    event.currentTarget.scrollLeft += event.deltaY; event.preventDefault();
+  }, {passive:false});
   $('new').onclick = newFile; $('save').onclick = saveAs; $('open').onclick = () => $('file-upload').click();
-  $('settings').onclick = () => help.open(); $('reload').onclick = () => (pending || worker?.busy) ? interrupt() : submit(false, true);
+  $('settings').onclick = () => help.showModal(); $('reload').onclick = () => (pending || worker?.busy) ? interrupt() : submit(false, true);
   $('clear').onclick = clear; $('reset').onclick = reset;
   function applyTheme() {
     $('css_theme').href = `css/theme/${theme}.css`;
-    Object.values(editors).forEach(cm => cm.setOption('theme', theme));
+    Object.values(editors).forEach(cm => cm.requestMeasure());
   }
   $('theme-select').value = theme;
   $('theme-select').onchange = event => { theme = event.target.value; write('theme', theme); applyTheme(); };
-  M.FormSelect.init($('theme-select'));
   $('autocomplete-checkbox').checked = autocomplete;
-  $('autocomplete-checkbox').onchange = event => { autocomplete = event.target.checked; write('autocomplete', autocomplete); };
-  const resizer = new Resizer($('resizer'), 'H', { callbackMove: () => Object.values(editors).forEach(cm => cm.refresh()) });
+  $('autocomplete-checkbox').onchange = event => {
+    autocomplete = event.target.checked; write('autocomplete', autocomplete);
+    Object.values(editors).forEach(editor => editor.setAutocomplete(autocomplete));
+  };
+  const resizer = new Resizer($('resizer'), 'H', { callbackMove: () => Object.values(editors).forEach(cm => cm.requestMeasure()) });
   const mobile = matchMedia('(max-width:600px)');
   let column = read('layout', 'H') === 'V';
   function layout() {
     const stacked = column || mobile.matches;
-    $('workspace').className = `container-boc ${stacked ? 'vertical' : 'horizontal'}`;
+    $('workspace').className = `workspace${stacked ? ' stacked' : ''}`;
     resizer.resizer.type = stacked ? 'V' : 'H';
     $('resizer').setAttribute('data-resizer-type', resizer.resizer.type);
     $('resizer').setAttribute('aria-orientation', stacked ? 'horizontal' : 'vertical');
     $('box_1').style.flexGrow = '1'; $('box_2').style.flexGrow = '1';
-    Object.values(editors).forEach(cm => cm.refresh());
+    Object.values(editors).forEach(cm => cm.requestMeasure());
     if (active !== null) files.get(active).tab.scrollIntoView({block:'nearest',inline:'nearest'});
   }
-  $('rbar-checkbox').checked = column;
-  $('rbar-checkbox').onchange = event => { column = event.target.checked; write('layout', column ? 'V' : 'H'); layout(); };
+  $('layout-select').value = column ? 'V' : 'H';
+  $('layout-select').onchange = event => { column = event.target.value === 'V'; write('layout', column ? 'V' : 'H'); layout(); };
   $('resizer').addEventListener('keydown', event => {
     const stacked = resizer.resizer.type === 'V';
     if (!(stacked ? ['ArrowUp', 'ArrowDown'] : ['ArrowLeft', 'ArrowRight']).includes(event.key)) return;
@@ -447,7 +441,7 @@
     const old = parseFloat($('box_1').style.flexGrow), other = parseFloat($('box_2').style.flexGrow);
     const ratio = Math.max(.1, Math.min(.9, old / (old + other) + (['ArrowUp', 'ArrowLeft'].includes(event.key) ? -.05 : .05)));
     $('box_1').style.flexGrow = ratio; $('box_2').style.flexGrow = 1 - ratio;
-    Object.values(editors).forEach(cm => cm.refresh());
+    Object.values(editors).forEach(cm => cm.requestMeasure());
   });
   for (const target of ['editor', 'toplevel']) {
     const stored = Number(read(`zoom-${target}`, '1.2'));
@@ -459,9 +453,9 @@
     const key = `--${target}-font-size`, old = parseFloat(document.documentElement.style.getPropertyValue(key));
     const value = Math.max(.6, Math.min(3, old + Number(direction) * .1));
     document.documentElement.style.setProperty(key, `${value}em`); write(`zoom-${target}`, value);
-    Object.values(editors).forEach(cm => cm.refresh()); refreshInput();
+    Object.values(editors).forEach(cm => cm.requestMeasure()); refreshInput();
   });
-  window.addEventListener('resize', refreshInput); mobile.addEventListener('change', layout);
+  window.addEventListener('resize', () => { refreshInput(); scroll(); }); mobile.addEventListener('change', layout);
   window.addEventListener('beforeunload', event => { if ([...files.values()].some(file => editors[file.id].getValue() !== file.savedCode)) { event.preventDefault(); event.returnValue = ''; } });
   if (storedFiles.size) {
     let restore = null;

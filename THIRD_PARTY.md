@@ -1,29 +1,34 @@
 # Third-party notices
 
 The original BetterRascal code is licensed under MIT. See `LICENSE`.
-The copied components listed below retain their upstream licenses.
+The copied components below retain their upstream licenses.
 
-BetterRascal uses local copies of the following files from the BetterOCaml reference used by the original IDE.
-The IDE source was copied from `rascal-wasm-interpreter/betterrascal` under decision D28.
-The original library headers remain in the copied files.
+## BetterOCaml UI
 
-| Component | Files | License and source |
-| --- | --- | --- |
-| BetterOCaml, by Jean-Baptiste Doderlein and contributors | `src/css/index.css`, `src/css/theme/*.css`, `src/css/icon.css`, `src/js/resizer.js`, interface layout | Apache License 2.0. See `src/licenses/Apache-2.0.txt`. Source: <https://github.com/jbdoderlein/BetterOCaml>. |
-| CodeMirror 5.61.1, by Marijn Haverbeke and others | `src/js/codemirror/*`, `src/css/codemirror/*` | MIT. See `src/licenses/CodeMirror-MIT.txt`. Source: <https://codemirror.net/5/>. |
-| Materialize 1.0.0, by the Materialize contributors | `src/js/materialize.min.js`, `src/css/materialize/materialize.min.css` | MIT. See `src/licenses/Materialize-MIT.txt`. Source: <https://github.com/Dogfalo/materialize/tree/1.0.0>. |
-| Material Icons, by Google | `src/css/iconfont/MaterialIcons-Regular.*` | Apache License 2.0. See `src/licenses/Apache-2.0.txt`. Source: <https://github.com/google/material-design-icons>. |
+Source: <https://github.com/jbdoderlein/BetterOCaml/tree/2944851942197656ec80dc22a325b1793a0399d9>.
+Revision: `2944851942197656ec80dc22a325b1793a0399d9`, branch `ui-cleanup`.
+Copyright: Jean-Baptiste Doderlein and contributors.
+License: Apache License 2.0. See `src/licenses/Apache-2.0.txt`.
 
-The copied BetterOCaml styles retain their theme variables and layout rules.
-The Rascal frontend adds responsive toolbar rules and REPL styles in `src/css/app.css`.
-The copied themes remove the unused OCaml color variable.
-The copied base stylesheet removes the unused OCaml result class.
-The interface markup and application logic use Rascal module and worker operations.
-The original resizer remains unchanged.
+The page layout, base stylesheet, themes, icon stylesheet, resizer, and parts of the editor setup are adapted from this revision.
+The interface uses Rascal modules and a Rascal REPL. It excludes OCaml phrase execution, Merlin, and the OCaml runtime.
+The obsolete Materialize and CodeMirror 5 assets are removed.
 
-The Apache license text in `src/licenses/Apache-2.0.txt` comes from the BetterOCaml reference.
-The MIT license texts come from the upstream CodeMirror and Materialize repositories.
-BetterRascal does not include the OCaml runtime, OCaml mode, reference helper scripts, or service worker.
+## CodeMirror 6
 
-The build copies runtime and optional library notices into their own directories in `dist/`.
-These packages supply their own provenance and licenses.
+Source: <https://codemirror.net/>, by Marijn Haverbeke and contributors.
+License: MIT. See `src/licenses/CodeMirror6-MIT.txt` and `src/licenses/CodeMirror6-NOTICE.txt` for the copied dependency notices.
+`editor_build/package-lock.json` pins the editor dependencies and build tool.
+`editor_build/entry.js` specifies the bundle exports.
+`src/js/codemirror6.js` is the generated local bundle. It needs no CDN at runtime.
+
+## Material Icons
+
+Source: <https://github.com/google/material-design-icons>, by Google.
+The local WOFF and WOFF2 files use Apache License 2.0. See `src/licenses/Apache-2.0.txt`.
+
+## Runtime and optional libraries
+
+The build copies the runtime and optional library notices into their own directories in `dist/`.
+Those packages supply their own provenance and licenses.
+The isolation worker belongs to BetterRascal. It is not copied from the BetterOCaml offline worker.

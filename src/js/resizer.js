@@ -33,23 +33,24 @@ if (typeof Resizer === 'undefined') {
 		this.afterBox.node.style.flexShrink = 1;
 		this.beforeBox.node.style.flexBasis = 0;
 		this.afterBox.node.style.flexBasis = 0;
-		// ajout des events
+		// Listen for pointer drags.
 		this.resizer.node.addEventListener('pointerdown', this.startProcess.bind(this), false);
 	};
 
 	Resizer.prototype = {
 		startProcess: function(event) {
-			// cas processus déjà actif
-			if (this.processing) {
+			// Ignore a second drag.
+			if (this.processing || !event.isPrimary || event.button !== 0) {
 				return false;
 			}
-			// MAJ flag
+			event.preventDefault();
+			// Mark the drag as active.
 			this.processing = true;
-			// cacher la barre
+			// Hide the bar when requested.
 			if (this.hidebar) {
 				this.resizer.node.style.display = 'none';
 			}
-			// réinitialiser les variables
+			// Read the current panel sizes and ratios.
 			this.beforeBox.ratio = parseFloat(this.beforeBox.node.style.flexGrow);
 			this.afterBox.ratio = parseFloat(this.afterBox.node.style.flexGrow);
 			this.mousePosition = (this.resizer.type === 'H' ? event.clientX : event.clientY);
@@ -57,20 +58,21 @@ if (typeof Resizer === 'undefined') {
 			this.afterBox.size = (this.resizer.type === 'H' ? this.afterBox.node.offsetWidth : this.afterBox.node.offsetHeight);
 			this.container.playingSize = this.beforeBox.size + this.afterBox.size;
 			this.container.playingRatio = this.beforeBox.ratio + this.afterBox.ratio;
-			// lancer le processus
+			// Listen until the drag ends.
 			this.stopProcessFunctionBinded = this.stopProcess.bind(this);
 			document.addEventListener('pointerup', this.stopProcessFunctionBinded, false);
+			document.addEventListener('pointercancel', this.stopProcessFunctionBinded, false);
 			this.processFunctionBinded = this.process.bind(this);
 			document.addEventListener('pointermove', this.processFunctionBinded, false);
 		},
 		process: function(event) {
-			if (!this.processing) {
+			if (!this.processing || this.container.playingSize <= 0) {
 				return false;
 			}
-			// calcul du mouvement de la souris
+			// Calculate the pointer movement.
 			var mousePositionNew = (this.resizer.type === 'H' ? event.clientX : event.clientY);
 			var delta = mousePositionNew - this.mousePosition;
-			// calcul des nouveaux ratios
+			// Calculate the new panel ratios.
 			var ratio1, ratio2;
 			ratio1 = (this.beforeBox.size + delta) * this.container.playingRatio / this.container.playingSize;
 			if (ratio1 <= 0) {
@@ -82,35 +84,36 @@ if (typeof Resizer === 'undefined') {
 			} else {
 				ratio2 = (this.afterBox.size - delta) * this.container.playingRatio / this.container.playingSize;
 			}
-			// mise à jour du css
+			// Apply the panel ratios.
 			this.beforeBox.node.style.flexGrow = ratio1;
 			this.afterBox.node.style.flexGrow = ratio2;
 			this.beforeBox.node.style.flexShrink = ratio2;
 			this.afterBox.node.style.flexShrink = ratio1;
-			// lancer la fonction de callback
+			// Notify the caller.
 			if (typeof this.callbackMove === 'function') {
 				this.callbackMove();
 			}
 		},
 		stopProcess: function(event) {
-			// stopper le processus
+			// Remove the drag listeners.
      		document.removeEventListener('pointermove', this.processFunctionBinded, false);
 			this.processFunctionBinded = null;
 			document.removeEventListener('pointerup', this.stopProcessFunctionBinded, false);
+			document.removeEventListener('pointercancel', this.stopProcessFunctionBinded, false);
 			this.stopProcessFunctionBinded = null;
-			// afficher la barre
+			// Restore the bar.
 			if (this.hidebar) {
 				this.resizer.node.style.display = '';
 			}
-			// lancer la fonction de callback
+			// Notify the caller.
 			if (typeof this.callbackStop === 'function') {
 				this.callbackStop();
 			}
-			// réinitialiser le flag
+			// Mark the drag as inactive.
 			this.processing = false;
 		},
 	};
 } else {
-	console.error('"Resizer" class already exists !');
+	console.error('The Resizer class already exists.');
 }
 

@@ -2,6 +2,8 @@
 
 BetterRascal is a browser IDE for the Rascal Wasm runtime.
 The module editor occupies the left panel. The REPL occupies the right panel.
+The interface uses the BetterOCaml `ui-cleanup` design and a CodeMirror 6 editor.
+It includes scrollable tabs, native dialogs, and a responsive split layout.
 Execution occurs in a local browser worker.
 
 ## Build and start
@@ -9,6 +11,7 @@ Execution occurs in a local browser worker.
 Use Python 3.10 or later to build the IDE. Use Node 20 or later for browser checks.
 Obtain a built runtime SDK directory from the runtime project.
 The IDE does not compile Rust or require a runtime source checkout.
+The CodeMirror bundle is committed. Rebuild it with `npm ci` and `npm run build` inside `editor_build/` only when editor dependencies or bundle exports change.
 
 ```sh
 npm ci
@@ -86,6 +89,7 @@ The browser checks use `/usr/bin/chromium`. Set `CHROMIUM_PATH` to use another e
 The checks read enabled Content features from the SDK manifest.
 To run only the build checks, use `npm run test:build`.
 To run only the browser checks, use `npm run test:browser`.
+Run `node tests/browser.cjs --firefox` to check the UI with the Playwright Firefox installation.
 Build with the Salix pack and an SDK with interactive Content support. Then run `npm run test:preview`.
 This check uses the local Counter fixture and the selected Salix asset root.
 Browser reports and screenshots go into `tests/artifacts/`.

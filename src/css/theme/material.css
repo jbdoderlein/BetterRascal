@@ -24,29 +24,25 @@
         /* Scrollbar */
         --scrollbar-bg-color: #273237;
         --scrollbar-track-color: #2a3439;
-        /* Preloader */
-        --preloader-bg-color: #263238;
-        --preloader-progress-bar-color: white;
         /* Form */
         --form-dropdown-bg-color: #252d32fc;
         --form-dropdown-text-color: white;
-        --form-switch-border-color:#546e7a;
         --form-button-bg-color:#454646;
         --action-button: #37474f;
 
     /* Code color */
     --code-text-color: white;
-    --code-error:#d9534f;
+    --code-error:#e79390;
     --code-string:#c3e88d;
-    --code-number:#ff5370;
+    --code-number:#ff8196;
     --code-constant:#ffcb6b;
-    --code-keyword:#c792ea;
+    --code-keyword:#c894ea;
     --code-operator:#89ddff;
-    --code-variable:#f07178;
+    --code-variable:#f38a90;
     --code-builtin:#ffcb6b;
     --code-atom:#f78c6c;
-    --code-def:#EB00FF;
-    --code-comment:#546e7a;
+    --code-def:#f475ff;
+    --code-comment:#95acb6;
     --code-brackets:#fff;
     --code-escape:#409290;
     --code-symbol:#decb6b;

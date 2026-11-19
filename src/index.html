@@ -1,75 +1,155 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#263238">
-<title>BetterRascal</title>
-<script src="isolation.js"></script>
-<link rel="stylesheet" href="css/icon.css">
-<link rel="stylesheet" id="css_theme" href="css/theme/material.css">
-<link rel="stylesheet" href="css/materialize/materialize.min.css">
-<link rel="stylesheet" href="css/codemirror/codemirror.min.css">
-<link rel="stylesheet" href="css/codemirror/dialog.css">
-<link rel="stylesheet" href="css/codemirror/show-hint.css">
-<link rel="stylesheet" href="css/index.css">
-<link rel="stylesheet" href="css/app.css">
-<script defer src="js/codemirror/codemirror.js"></script>
-<script defer src="js/codemirror/matchbrackets.min.js"></script>
-<script defer src="js/codemirror/closebrackets.js"></script>
-<script defer src="js/codemirror/dialog.js"></script>
-<script defer src="js/codemirror/searchcursor.js"></script>
-<script defer src="js/codemirror/search.js"></script>
-<script defer src="js/codemirror/jump-to-line.js"></script>
-<script defer src="js/codemirror/annotatescrollbar.js"></script>
-<script defer src="js/codemirror/matchesonscrollbar.js"></script>
-<script defer src="js/codemirror/show-hint.js"></script>
-<script defer src="js/materialize.min.js"></script>
-<script defer src="js/resizer.js"></script>
-<script defer src="js/rascal.js"></script>
-<script defer src="js/app.js"></script>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="theme-color" content="#263238">
+    <title>BetterRascal</title>
+    <script src="isolation.js"></script>
+    <link rel="stylesheet" href="css/icon.css">
+    <link rel="stylesheet" id="css_theme" href="css/theme/material.css">
+    <link rel="stylesheet" href="css/index.css">
+    <link rel="stylesheet" href="css/app.css">
+    <script defer src="js/codemirror6.js"></script>
+    <script defer src="js/resizer.js"></script>
+    <script defer src="js/rascal.js"></script>
+    <script defer src="js/editor.js"></script>
+    <script defer src="js/app.js"></script>
 </head>
 <body>
-<nav class="nav-extended" aria-label="Module files and actions"><div class="nav-wrapper">
-<ul id="editor-files" class="normal-tabs tabs left" role="tablist" aria-label="Module files"></ul>
-<ul id="menu-button" class="right">
-<li><button id="new" title="New module (Ctrl+Alt+N)" aria-label="New module"><i class="material-icons">add</i></button></li>
-<li><button id="reload" title="Reload the complete active module (Ctrl+Enter)" aria-label="Reload module" disabled><i class="material-icons">play_arrow</i></button></li>
-<li><button id="save" title="Download module" aria-label="Download module"><i class="material-icons">save</i></button></li>
-<li><button id="open" title="Open module (Ctrl+O)" aria-label="Open module"><i class="material-icons">folder</i></button></li>
-<li><button id="settings" title="Configuration and help" aria-label="Configuration and help"><i class="material-icons">settings</i></button></li>
-</ul></div></nav>
+<header class="topbar">
+    <h1 class="visually-hidden">BetterRascal</h1>
+    <ul id="editor-files" class="tabs" role="tablist" aria-label="Module files"></ul>
+    <nav class="toolbar" aria-label="Module actions">
+        <button id="new" class="icon-button" type="button" title="New module (Ctrl+Alt+N)" aria-label="New module">
+            <i class="material-icons" aria-hidden="true">add</i></button>
+        <button id="reload" class="icon-button" type="button" title="Reload the complete active module (Ctrl+Enter)" aria-label="Reload module" disabled>
+            <i class="material-icons" aria-hidden="true">play_arrow</i></button>
+        <button id="save" class="icon-button" type="button" title="Download module" aria-label="Download module">
+            <i class="material-icons" aria-hidden="true">save</i></button>
+        <button id="open" class="icon-button" type="button" title="Open module (Ctrl+O)" aria-label="Open module">
+            <i class="material-icons" aria-hidden="true">folder</i></button>
+        <button id="settings" class="icon-button" type="button" title="Settings and help" aria-label="Settings and help" aria-haspopup="dialog" aria-controls="help">
+            <i class="material-icons" aria-hidden="true">settings</i></button>
+    </nav>
+</header>
 <input id="file-upload" type="file" accept=".rsc,text/plain" hidden multiple>
-<main class="container-boc horizontal" id="workspace">
-<section id="box_1" class="box editor-box" aria-label="Module editor"><div class="editorCollection" id="editorCollection"></div></section>
-<div name="resizerH1" id="resizer" tabindex="0" role="separator" aria-label="Resize editor and REPL" aria-orientation="vertical"></div>
-<section id="box_2" class="box console-box" aria-label="Rascal REPL"><div id="toplevel-container">
-<span id="status" role="status" class="runtime-status">Loading…</span>
-<div id="output" role="log" aria-label="REPL transcript"></div>
-<div class="command-line"><label id="prompt" for="userinput">rascal&gt;</label><textarea id="userinput" rows="1" spellcheck="false" autocorrect="off" autocapitalize="none" aria-label="Rascal command"></textarea></div>
-<div id="input-state" role="status" class="runtime-status"></div>
-
-</div></section>
+<main id="workspace" class="workspace">
+    <section id="box_1" class="box editor-box" aria-label="Module editor">
+        <div id="editorCollection" class="editor-collection"></div>
+    </section>
+    <div id="resizer" class="resizer" data-resizer-type="H" tabindex="0" role="separator" aria-label="Resize editor and REPL" aria-orientation="vertical"></div>
+    <section id="box_2" class="box console-box" aria-label="Rascal REPL">
+        <div id="toplevel-container">
+            <span id="status" class="runtime-status" role="status">Loading…</span>
+            <div id="output" role="log" aria-label="REPL transcript"></div>
+            <div class="command-line">
+                <label id="prompt" for="userinput">rascal&gt;</label>
+                <textarea id="userinput" rows="1" spellcheck="false" autocorrect="off" autocapitalize="none" aria-label="Rascal command"></textarea>
+            </div>
+            <div id="input-state" role="status"></div>
+        </div>
+    </section>
 </main>
-<div class="fixed-action-btn" style="bottom:15px;right:15px"><button id="clear" class="btn-floating btn-small zoom-button" title="Clear transcript (Ctrl+L)" aria-label="Clear transcript"><i class="material-icons">delete</i></button></div>
-<div id="help" class="modal help" role="dialog" aria-label="Configuration and help"><div class="modal-content">
-<h4>Configuration</h4><div class="config-section">
-<label for="theme-select">Theme</label><select id="theme-select"><option value="material">Default</option><option value="monokai">Monokai</option><option value="mdn-like">MDN</option><option value="pycharm">Pycharm</option></select>
-<div class="switch config-element"><label>Row style<input id="rbar-checkbox" type="checkbox"><span class="lever"></span>Column style</label></div>
-<p class="config-element"><label><input id="autocomplete-checkbox" type="checkbox"><span>Autocomplete</span></label></p>
-<div class="zoom-option config-element">Editor zoom <button class="btn-floating btn-small zoom-button" data-zoom="editor:1" aria-label="Increase editor zoom"><i class="material-icons">add</i></button><button class="btn-floating btn-small zoom-button" data-zoom="editor:-1" aria-label="Decrease editor zoom"><i class="material-icons">remove</i></button></div>
-<div class="zoom-option config-element">Console zoom <button class="btn-floating btn-small zoom-button" data-zoom="toplevel:1" aria-label="Increase console zoom"><i class="material-icons">add</i></button><button class="btn-floating btn-small zoom-button" data-zoom="toplevel:-1" aria-label="Decrease console zoom"><i class="material-icons">remove</i></button></div>
-<button id="reset" class="btn config-element">Reset Rascal interpreter<i class="material-icons right">refresh</i></button>
-<p>Reset discards all session bindings. It preserves the editor files.</p></div>
-<h4>Help</h4><p>Write a complete module in the editor. Include its <code>module Main</code> header. Enter commands in the REPL.</p>
-<p>Each command uses the active module tab. The runtime reloads changed module source before it evaluates the command. A module error prevents command evaluation.</p>
-<p>The play button reloads the complete active module. It does not execute selected text. Switching tabs changes the active module.</p>
-<p>Imports from other editor files are not supported in this increment. Runtime library support is limited.</p>
-<h5>Shortcuts</h5><blockquote class="commands">Editor: Ctrl/Cmd+Enter reloads the complete module. Ctrl/Cmd+S saves the file in this browser. The toolbar Save button downloads a copy. Ctrl/Cmd+O opens a file. Ctrl/Cmd+Alt+N creates a module.</blockquote>
-<blockquote class="commands">REPL: Enter submits the command at its end. Shift+Enter adds a line. Ctrl/Cmd+Enter submits explicitly. Incomplete input continues on a new line.</blockquote>
-<blockquote class="commands">REPL: Up and Down recall commands at the first and last lines. Ctrl+C interrupts evaluation or clears idle input. Ctrl+L clears the transcript.</blockquote>
-<blockquote class="commands">Editor: Ctrl/Cmd+F searches. Ctrl/Cmd+G finds the next match. Shift+Ctrl/Cmd+G finds the previous match. Alt+G selects a line. Ctrl+Space lists Rascal keywords.</blockquote>
-<p>Ctrl+C or the toolbar Stop icon interrupts evaluation and preserves session bindings. The tab asterisk marks edits since the last browser save.</p>
-</div><div class="modal-footer help"><button class="modal-close btn-flat">Close</button></div></div>
-<div id="saveas" class="modal help" role="dialog" aria-label="Save module"><form id="save-form"><div class="modal-content"><h4>Save as …</h4><label for="saveas_text">File name</label><input id="saveas_text" required pattern="[^/\\]+\.rsc" placeholder="Main.rsc" autocomplete="off"></div><div class="modal-footer help"><button type="button" class="modal-close btn-flat">Cancel</button><button type="submit" class="btn zoom-button">Save<i class="material-icons right">save</i></button></div></form></div>
-</body></html>
+<div class="fab-group">
+    <button id="clear" class="fab" type="button" title="Clear transcript (Ctrl+L)" aria-label="Clear transcript">
+        <i class="material-icons" aria-hidden="true">delete</i></button>
+</div>
+
+<dialog id="help" class="dialog" aria-labelledby="help-title">
+    <div class="dialog-close">
+        <button class="icon-button" type="button" data-close-dialog="help" aria-label="Close settings and help">
+            <i class="material-icons" aria-hidden="true">close</i></button>
+    </div>
+    <h2 id="help-title">Settings and help</h2>
+    <div class="settings">
+        <label for="theme-select">Theme</label>
+        <select id="theme-select">
+            <option value="material">Default</option>
+            <option value="monokai">Monokai</option>
+            <option value="mdn-like">MDN</option>
+            <option value="pycharm">Pycharm</option>
+        </select>
+        <label for="layout-select">Layout</label>
+        <select id="layout-select">
+            <option value="H">Editor and REPL side by side</option>
+            <option value="V">REPL below the editor</option>
+        </select>
+        <span>Editor zoom</span>
+        <span class="zoom-buttons">
+            <button class="small-button" type="button" data-zoom="editor:-1" aria-label="Decrease editor zoom">
+                <i class="material-icons" aria-hidden="true">remove</i></button>
+            <button class="small-button" type="button" data-zoom="editor:1" aria-label="Increase editor zoom">
+                <i class="material-icons" aria-hidden="true">add</i></button>
+        </span>
+        <span>REPL zoom</span>
+        <span class="zoom-buttons">
+            <button class="small-button" type="button" data-zoom="toplevel:-1" aria-label="Decrease REPL zoom">
+                <i class="material-icons" aria-hidden="true">remove</i></button>
+            <button class="small-button" type="button" data-zoom="toplevel:1" aria-label="Increase REPL zoom">
+                <i class="material-icons" aria-hidden="true">add</i></button>
+        </span>
+    </div>
+    <div class="checkboxes">
+        <label><input id="autocomplete-checkbox" type="checkbox">Autocomplete while typing</label>
+    </div>
+    <button id="reset" class="button" type="button">
+        <i class="material-icons" aria-hidden="true">refresh</i>Reset Rascal interpreter</button>
+    <p>Reset discards session bindings. It preserves the editor files.</p>
+
+    <h3>Modules</h3>
+    <p>Start each editor file with its module declaration, such as <code>module Main</code>.</p>
+    <p>Imports can refer to other open editor files. Use the declared module name in each import.</p>
+    <p>Commands use the active module tab. Changed modules reload before a command runs. A module error prevents command evaluation.</p>
+    <p>The toolbar Play button reloads the complete active module. It becomes Stop during evaluation.</p>
+    <p>Reload preserves unrelated REPL bindings. Switching tabs changes the active module.</p>
+    <p>Library support depends on the runtime and selected library packs. Unsupported operations report an error.</p>
+
+    <h3>Save and download</h3>
+    <p>Ctrl/Cmd+S saves the active module in this browser. The tab asterisk marks edits since the last browser save.</p>
+    <p>The toolbar Save button downloads the active module as a <code>.rsc</code> file.</p>
+
+    <h3>Editor shortcuts</h3>
+    <dl class="shortcuts">
+        <dt><kbd>Ctrl/Cmd</kbd> + <kbd>Enter</kbd></dt><dd>Reload the complete active module.</dd>
+        <dt><kbd>Ctrl/Cmd</kbd> + <kbd>S</kbd></dt><dd>Save the active module in browser storage.</dd>
+        <dt><kbd>Ctrl/Cmd</kbd> + <kbd>O</kbd></dt><dd>Open module files.</dd>
+        <dt><kbd>Ctrl/Cmd</kbd> + <kbd>Alt</kbd> + <kbd>N</kbd></dt><dd>Create a module.</dd>
+        <dt><kbd>Ctrl/Cmd</kbd> + <kbd>F</kbd></dt><dd>Search the editor.</dd>
+        <dt><kbd>Ctrl/Cmd</kbd> + <kbd>G</kbd></dt><dd>Find the next match.</dd>
+        <dt><kbd>Shift</kbd> + <kbd>Ctrl/Cmd</kbd> + <kbd>G</kbd></dt><dd>Find the previous match.</dd>
+        <dt><kbd>Alt</kbd> + <kbd>G</kbd></dt><dd>Go to a line.</dd>
+        <dt><kbd>Ctrl</kbd> + <kbd>Space</kbd></dt><dd>Show Rascal completions.</dd>
+    </dl>
+    <h3>REPL shortcuts</h3>
+    <dl class="shortcuts">
+        <dt><kbd>Enter</kbd></dt><dd>Submit at the end of the command. Incomplete input continues on a new line.</dd>
+        <dt><kbd>Shift</kbd> + <kbd>Enter</kbd></dt><dd>Add a line.</dd>
+        <dt><kbd>Ctrl/Cmd</kbd> + <kbd>Enter</kbd></dt><dd>Submit explicitly.</dd>
+        <dt><kbd>↑</kbd> / <kbd>↓</kbd></dt><dd>Recall commands at the first or last input line.</dd>
+        <dt><kbd>Ctrl</kbd> + <kbd>C</kbd></dt><dd>Interrupt evaluation or clear idle input. Interrupt preserves session bindings.</dd>
+        <dt><kbd>Ctrl</kbd> + <kbd>L</kbd></dt><dd>Clear the transcript.</dd>
+    </dl>
+    <div class="dialog-actions">
+        <button class="button" type="button" data-close-dialog="help">Close</button>
+    </div>
+</dialog>
+
+<dialog id="saveas" class="dialog dialog-small" aria-labelledby="saveas-title">
+    <div class="dialog-close">
+        <button class="icon-button" type="button" data-close-dialog="saveas" aria-label="Close download dialog">
+            <i class="material-icons" aria-hidden="true">close</i></button>
+    </div>
+    <form id="save-form">
+        <h2 id="saveas-title">Download module</h2>
+        <label for="saveas_text">File name</label>
+        <input id="saveas_text" type="text" required pattern="[^/\\]+\.rsc" placeholder="Main.rsc" autocomplete="off">
+        <div class="dialog-actions">
+            <button class="button" type="button" data-close-dialog="saveas">Cancel</button>
+            <button class="button button-primary" type="submit">
+                <i class="material-icons" aria-hidden="true">save</i>Download</button>
+        </div>
+    </form>
+</dialog>
+</body>
+</html>

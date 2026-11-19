@@ -1,0 +1,19 @@
+BetterRascal CodeMirror 6 editor
+
+The original build entry and license-copy script in editor_build/ use the MIT
+license. See editor_build/LICENSE.
+
+CodeMirror 6 and its bundled runtime dependencies use the MIT license.
+CodeMirror6-MIT.txt preserves their copyright and license notices.
+The package lock records the dependency versions and integrity hashes.
+
+The editor theme and editor features in src/js/editor.js are adapted from
+BetterOCaml, by Jean-Baptiste Doderlein and contributors.
+Source: https://github.com/jbdoderlein/BetterOCaml
+Reference revision: 2944851942197656ec80dc22a325b1793a0399d9
+Reference file: src/js/editor_cm6.js
+License: Apache License 2.0. See CodeMirror6-BetterOCaml-Apache.txt.
+
+The Rascal editor removes OCaml phrase execution and Merlin integration.
+It uses Rascal tokens, keyword completion, whole-module submission, and the
+confirmed BetterRascal editor interface.
