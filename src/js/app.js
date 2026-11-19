@@ -1,6 +1,14 @@
 /* BetterRascal. The worker owns the interpreter session. */
-(() => {
+(async () => {
   'use strict';
+  if (!crossOriginIsolated) document.getElementById('status').textContent = 'Preparing isolation…';
+  try {
+    await window.betterRascalIsolation;
+  } catch (error) {
+    document.getElementById('status').textContent = 'Error';
+    document.getElementById('output').textContent = `Runtime error: ${error.message}`;
+    return;
+  }
   const $ = id => document.getElementById(id);
   const editors = window.editors = {};
   const files = new Map();

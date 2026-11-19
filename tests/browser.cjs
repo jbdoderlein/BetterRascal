@@ -263,6 +263,7 @@ async function main() {
     assert.ok(!requests.some(request=>/toplevel-|\.ml$/.test(request)));checks++;
     const unisolated=http.createServer((req,res)=>{
       const route=new URL(req.url,'http://localhost').pathname;
+      if(route==='/isolation-worker.js'){res.writeHead(404).end();return;}
       const target=path.join(root,'dist',route==='/'?'index.html':route);
       if(!target.startsWith(path.join(root,'dist')+path.sep)||!fs.existsSync(target)||!fs.statSync(target).isFile()){res.writeHead(404);res.end();return;}
       const type=target.endsWith('.js')?'text/javascript':target.endsWith('.css')?'text/css':target.endsWith('.html')?'text/html':'application/octet-stream';
@@ -273,7 +274,7 @@ async function main() {
       const blocked=await browser.newPage();
       await blocked.goto(`http://127.0.0.1:${unisolated.address().port}`);
       await blocked.waitForFunction(()=>document.getElementById('status').textContent==='Error');
-      assert.match(await blocked.locator('.diagnostic').textContent(),/SharedArrayBuffer/);
+      assert.match(await blocked.locator('#output').textContent(),/ServiceWorker|service worker/i);
       assert.equal(await blocked.locator('#reload').isDisabled(),true);checks++;
       await blocked.close();
     } finally {await new Promise(resolve=>unisolated.close(resolve));}

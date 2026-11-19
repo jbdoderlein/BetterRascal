@@ -94,7 +94,7 @@ The IDE checks do not read runtime fixtures or sibling source directories.
 
 ## Hosting
 
-See [GitHub Pages setup](docs/GITHUB_PAGES.md) for deployment steps and the pending isolation prerequisite.
+See [GitHub Pages setup](docs/GITHUB_PAGES.md) for deployment steps and the isolation service worker.
 
 Serve `dist/` through localhost or HTTPS. Supply these response headers:
 
@@ -105,8 +105,8 @@ Cross-Origin-Embedder-Policy: require-corp
 
 The runtime requires cross-origin isolation and `SharedArrayBuffer`.
 GitHub Pages cannot set these headers directly.
-The Pages workflow first deploys without isolation so that the expected runtime error can be confirmed.
-A service worker remains pending. Its implementation starts after the user confirms that result.
+The Pages service worker supplies the isolation headers. A first visit reloads once before editor startup.
+Subsequent visits start directly. Worker updates do not force an active REPL to reload.
 No remote service is required for evaluation.
 
 See [third-party notices](THIRD_PARTY.md) for the copied interface assets and licenses.

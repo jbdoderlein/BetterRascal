@@ -2,56 +2,92 @@
 
 The source repository can remain private while the Pages site is public.
 A private repository requires a GitHub plan that supports Pages for private repositories.
-All files in the deployed site are public, including JavaScript, Wasm, Rascal sources, and assets.
+All deployed files are public, including JavaScript, Wasm, Rascal sources, and assets.
 
-## Staged deployment before isolation
+## Deployment
 
-The user selected this order on 2026-11-19: deploy the page first, confirm the expected runtime error, then implement isolation.
 `.github/workflows/pages.yml` builds and deploys `dist/` on pushes to `main` and on manual runs.
-It downloads the private `v0.1.0` runtime release and checks its archive hash before extraction.
+It downloads the private `v0.1.1` runtime release and checks its archive hash before extraction.
 The default deployment has no optional library packs.
-No isolation service worker is included.
 
-## Configure the first deployment
+In **Settings > Pages**, set **Source** to **GitHub Actions**.
+In **Settings > Secrets and variables > Actions**, add `RUNTIME_READ_TOKEN`.
+Use a fine-grained token with **Contents: read** permission for `jbdoderlein/rascal-wasm-interpreter`.
+The workflow uses it only during the SDK download. It does not include the token in the site.
 
-1. In **Settings > Pages**, set **Source** to **GitHub Actions**. This step is complete.
-2. In **Settings > Secrets and variables > Actions**, add `RUNTIME_READ_TOKEN`. Use a fine-grained token with **Contents: read** permission for `jbdoderlein/rascal-wasm-interpreter`. The workflow uses this token only to download the private SDK.
-3. Push the workflow to `main`, or open **Actions > Deploy GitHub Pages > Run workflow**.
-4. Wait for the `build` and `deploy` jobs to complete. Open the URL shown by the deployment job.
-5. Check that the editor loads, the status is **Error**, and the transcript contains **This REPL requires SharedArrayBuffer**. Report this result before isolation work starts.
+Push to `main`, or open **Actions > Deploy GitHub Pages > Run workflow**.
+Wait for the `build` and `deploy` jobs to complete. Open the deployment URL.
 
-Do not treat an Actions failure, missing asset, or blank page as the intended runtime error.
-If the workflow reports a missing token, add the secret and rerun it.
+## Browser isolation
 
-## Pending isolation work
+The user confirmed the staged SharedArrayBuffer error and approved isolation on 2026-11-19.
+The runtime requires cross-origin isolation. GitHub Pages cannot set COOP and COEP headers directly.
+`isolation.js` registers `isolation-worker.js` within the deployment directory.
+The worker supplies these headers for same-origin responses:
 
-The runtime requires cross-origin isolation and `SharedArrayBuffer`.
-The local server sets COOP and COEP response headers. GitHub Pages cannot set these headers directly.
-An isolation service worker is the proposed next step. Its implementation remains pending until the user confirms the staged result.
-It must supply the isolation headers and reload the page after its first activation.
-Browser checks must cover worker startup, interruption, resource reads, Salix frames, repository URL prefixes, first visits, updates, and cached versions.
+```text
+Cross-Origin-Opener-Policy: same-origin
+Cross-Origin-Embedder-Policy: require-corp
+Cross-Origin-Resource-Policy: cross-origin
+```
 
-`npm run test:pages` checks the current staged behavior locally without isolation headers under `/BetterRascal/`.
-It checks the visible error, editor loading, SDK asset URL, and absence of a service worker.
+On a first visit, the page reloads once after the worker takes control.
+Editor startup waits, so this reload occurs before an editor session is created.
+On subsequent visits, the page starts directly. A worker update does not force an active REPL to reload.
+The worker uses network responses and does not keep an offline cache.
+The browser can retain normal HTTP cache entries. The worker revalidates its requests.
+The worker URL and its default scope follow the site directory, including `/BetterRascal/`.
 
-The workflow needs `contents: read`, `pages: write`, and `id-token: write` permissions.
-Its deployment job uses the `github-pages` environment.
-Keep tokens out of `src/`, `dist/`, browser configuration, and uploaded artifacts.
-Pin the selected runtime version so that each deployment uses a known SDK.
+HTTPS or localhost and service worker support are required on hosts without isolation headers.
+If worker registration fails, startup displays an error. If isolation still fails after the first reload, startup stops instead of reloading again.
+Hosts that already supply the isolation headers start directly without installing a worker.
 
-The build step can use Python directly. It does not require Rust or npm dependencies:
+Salix application frames remain opaque and allow scripts.
+Runtime 0.1.1 requests scripts and stylesheets with anonymous CORS unless the document specifies a `crossorigin` attribute.
+Asset hosts must supply suitable CORS headers. GitHub Pages supplies `Access-Control-Allow-Origin: *`.
+
+## Checks
+
+Build `dist/`, then run:
+
+```sh
+npm test
+npm run test:pages
+```
+
+The Pages check uses a server without isolation headers under `/BetterRascal/`.
+It checks first visits, repeat visits, worker updates, REPL execution, preserved interruption context, on-demand module imports, and project resource reads.
+To include the Salix frame check, build with the Salix pack, then run:
+
+```sh
+npm run test:pages -- --salix
+```
+
+Add `--firefox` to use the Playwright Firefox installation instead of Chromium.
+
+## Workflow details
+
+The build job needs `contents: read`. The deployment job needs `pages: write` and `id-token: write`.
+The deployment job uses the `github-pages` environment.
+Keep tokens out of source files, `dist/`, browser configuration, and uploaded artifacts.
+Pin the runtime version and its archive hash for each deployment.
+
+The static build uses Python. It does not require Rust or npm dependencies:
 
 ```sh
 mkdir -p sdk
-tar -xzf rascal-wasm-runtime-0.1.0.tar.gz -C sdk
+tar -xzf rascal-wasm-runtime-0.1.1.tar.gz -C sdk
 python3 scripts/build.py sdk/runtime
 ```
 
-To include optional libraries, download and extract their archives too. Pass each extracted pack with `--library`.
-Select both Salix and SpaceTime when adding the SpaceTime pack.
-The default build has no optional library pack.
-
-Deploy only `dist/`. Do not deploy the source checkout or private release credentials.
+Optional packs are selected with `--library`. SpaceTime requires the Salix pack too.
+Deploy only `dist/`.
 
 GitHub documents Pages workflows at:
 <https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages>.
+
+## Executed checks on 2026-11-19
+
+The Pages checks pass in Chromium and Firefox, with and without the optional Salix pack.
+They cover the first reload, repeat visits, worker updates without session loss, REPL execution, interruption, module imports, resource reads, and Counter events in an opaque frame.
+The nine build checks, packaged SDK smoke check, and 87 IDE browser checks also pass.
