@@ -105,8 +105,8 @@ Cross-Origin-Embedder-Policy: require-corp
 
 The runtime requires cross-origin isolation and `SharedArrayBuffer`.
 GitHub Pages cannot set these headers directly.
-A service worker is a possible deployment solution. It requires separate coordination and browser checks.
-This repository does not implement that worker or a Pages deployment.
+The Pages workflow first deploys without isolation so that the expected runtime error can be confirmed.
+A service worker remains pending. Its implementation starts after the user confirms that result.
 No remote service is required for evaluation.
 
 See [third-party notices](THIRD_PARTY.md) for the copied interface assets and licenses.

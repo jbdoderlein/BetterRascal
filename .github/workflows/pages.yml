@@ -1,0 +1,60 @@
+name: Deploy GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+env:
+  RUNTIME_REPOSITORY: jbdoderlein/rascal-wasm-interpreter
+  RUNTIME_RELEASE: v0.1.0
+  RUNTIME_ARCHIVE: rascal-wasm-runtime-0.1.0.tar.gz
+  RUNTIME_SHA256: 3288c342d29029aad40df719350cd5e0f59c79ce4def7865f8b18a31b88b3b51
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Download the private runtime SDK
+        env:
+          GH_TOKEN: ${{ secrets.RUNTIME_READ_TOKEN }}
+        shell: bash
+        run: |
+          if [[ -z "$GH_TOKEN" ]]; then
+            echo '::error::Add the RUNTIME_READ_TOKEN Actions secret with Contents: read access to the private runtime repository.'
+            exit 1
+          fi
+          gh release download "$RUNTIME_RELEASE" --repo "$RUNTIME_REPOSITORY" --pattern "$RUNTIME_ARCHIVE" --dir "$RUNNER_TEMP/sdk"
+          cd "$RUNNER_TEMP/sdk"
+          echo "$RUNTIME_SHA256  $RUNTIME_ARCHIVE" | sha256sum --check
+          tar -xzf "$RUNTIME_ARCHIVE"
+      - name: Build BetterRascal
+        run: python3 scripts/build.py "$RUNNER_TEMP/sdk/runtime"
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4
