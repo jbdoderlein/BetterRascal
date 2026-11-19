@@ -1,1 +1,111 @@
 # BetterRascal
+
+BetterRascal is a browser IDE for the Rascal Wasm runtime.
+The module editor occupies the left panel. The REPL occupies the right panel.
+Execution occurs in a local browser worker.
+
+## Build and start
+
+Use Python 3.10 or later to build the IDE. Use Node 20 or later for browser checks.
+Obtain a built runtime SDK directory from the runtime project.
+The IDE does not compile Rust or require a runtime source checkout.
+
+```sh
+npm ci
+npm run build -- /path/to/dist/runtime
+npm start
+```
+
+Open `http://127.0.0.1:8001`.
+The server serves `dist/` with the required isolation headers.
+The build replaces `dist/`. It does not write runtime files into `src/`.
+The default build includes no optional library pack.
+The SDK determines which language and Content features are available.
+
+To include libraries, select their built directories explicitly:
+
+```sh
+npm run build -- /path/to/dist/runtime \
+  --library /path/to/dist/libraries/salix \
+  --library /path/to/dist/libraries/spacetime
+```
+
+Select every declared dependency. For example, select Salix when SpaceTime declares a dependency on Salix.
+The build rejects missing dependencies, duplicate names, and conflicting project or asset roots.
+The build copies each complete pack, including its notices, into `dist/libraries/<name>/`.
+The app reads `dist/libraries.json` to configure module, project, and asset roots.
+Module sources load only when the runtime requests them.
+
+See [the integration contract](src/INTEGRATION.md) for the SDK and library formats.
+
+## Editor and REPL
+
+Each tab contains one module. All open tabs supply local module sources.
+The active module loads its imports from open tabs, the SDK standard library, or selected library packs.
+
+```rascal
+module Main
+
+public int factor = 2;
+int multiply(int n) = n * factor;
+```
+
+Enter `multiply(3);` in the REPL. The result is `6`.
+Change `factor` to `3`. Enter the command again. The result is `9`.
+The IDE reloads changed sources before the command. It retains unrelated REPL bindings.
+A failed reload blocks the command and identifies the source error.
+Edits made during execution apply to the next command.
+
+The toolbar supplies new tabs, module reload, file download, file open, and settings.
+The Play button and Ctrl/Cmd+Enter in the editor load the complete active module.
+Tab names follow module declarations. The asterisk identifies unsaved changes.
+Ctrl/Cmd+S saves the active file in browser storage. Page reload restores saved files.
+The toolbar Save button downloads a copy. It does not replace the browser save.
+
+Enter evaluates a REPL command. Incomplete input continues on a new line.
+Ctrl/Cmd+Enter submits input without automatic continuation.
+The arrow keys recall command history. Ctrl+C or the Stop button interrupts execution.
+Interrupt preserves session context. Reset discards the session and retains editor text.
+Clear removes the transcript.
+
+Static Content results display when the SDK supports them.
+Interactive Content opens in an isolated iframe when the SDK supports Salix.
+Selected packs supply explicit asset roots for that iframe.
+Successful source reload closes a preview. Failed reload pauses it.
+
+## Checks
+
+Build `dist/` first. Then run:
+
+```sh
+npm test
+```
+
+The checks cover the Python build, the packaged SDK, and IDE browser interactions.
+The browser checks use `/usr/bin/chromium`. Set `CHROMIUM_PATH` to use another executable.
+The checks read enabled Content features from the SDK manifest.
+To run only the build checks, use `npm run test:build`.
+To run only the browser checks, use `npm run test:browser`.
+Build with the Salix pack and an SDK with interactive Content support. Then run `npm run test:preview`.
+This check uses the local Counter fixture and the selected Salix asset root.
+Browser reports and screenshots go into `tests/artifacts/`.
+Core protocol and language comparison checks belong in the runtime repository under `tests/wasm/`.
+The IDE checks do not read runtime fixtures or sibling source directories.
+
+## Hosting
+
+Serve `dist/` through localhost or HTTPS. Supply these response headers:
+
+```text
+Cross-Origin-Opener-Policy: same-origin
+Cross-Origin-Embedder-Policy: require-corp
+```
+
+The runtime requires cross-origin isolation and `SharedArrayBuffer`.
+GitHub Pages cannot set these headers directly.
+A service worker is a possible deployment solution. It requires separate coordination and browser checks.
+This repository does not implement that worker or a Pages deployment.
+No remote service is required for evaluation.
+
+See [third-party notices](THIRD_PARTY.md) for the copied interface assets and licenses.
+Runtime and library notices remain in their packaged directories.

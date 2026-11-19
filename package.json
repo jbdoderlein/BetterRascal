@@ -1,0 +1,16 @@
+{
+  "name": "betterrascal",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "build": "python3 scripts/build.py",
+    "start": "python3 scripts/serve.py",
+    "test": "python3 -m unittest discover -s tests -p \"test_*.py\" && node tests/sdk-smoke.cjs && node tests/browser.cjs",
+    "test:build": "python3 -m unittest discover -s tests -p \"test_*.py\"",
+    "test:browser": "node tests/sdk-smoke.cjs && node tests/browser.cjs",
+    "test:preview": "node tests/preview.cjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.65.0"
+  }
+}
