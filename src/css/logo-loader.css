@@ -1,0 +1,57 @@
+/* Logo loader: appear (draw) -> loop (burst) -> disappear (erase) -> fade out.
+   The state is a class on the <svg>: ll-enter, ll-loop or ll-exit.
+   logo-loader.js changes the state. */
+
+.logo-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: grid;
+  place-items: center;
+  background: var(--logo-loader-bg, #EEF1F4); /* Set --logo-loader-bg to the app background color. */
+  transition: opacity .35s ease;
+}
+.logo-loader.is-hidden { opacity: 0; pointer-events: none; }
+.logo-loader svg { width: min(36vw, 200px); overflow: visible; }
+.logo-loader .ll-spin { transform-origin: 890px 890px; }
+.logo-loader .ll-top   { --ll-dx: 0px;   --ll-dy: -90px; }
+.logo-loader .ll-right { --ll-dx: 78px;  --ll-dy: 45px; }
+.logo-loader .ll-left  { --ll-dx: -78px; --ll-dy: 45px; }
+
+/* Appear: outline draws, then faces fill. */
+.logo-loader .ll-enter path { stroke-dasharray: 1 1; animation: ll-draw-in 1.4s ease-in-out both; }
+@keyframes ll-draw-in {
+  0%   { stroke-dashoffset: 1; fill-opacity: 0; }
+  60%  { stroke-dashoffset: 0; fill-opacity: 0; }
+  100% { stroke-dashoffset: 0; fill-opacity: 1; }
+}
+
+/* Loop: pieces move apart, the set turns 120°, pieces lock again. One step = 1.2 s. */
+.logo-loader .ll-loop .ll-spin { animation: ll-spin 3.6s ease-in-out infinite; }
+.logo-loader .ll-loop .ll-top,
+.logo-loader .ll-loop .ll-right,
+.logo-loader .ll-loop .ll-left { animation: ll-burst 1.2s ease-in-out infinite; }
+@keyframes ll-spin {
+  0%, 8.33%      { transform: rotate(0deg); }
+  21.67%, 41.67% { transform: rotate(120deg); }
+  55%, 75%       { transform: rotate(240deg); }
+  88.33%, 100%   { transform: rotate(360deg); }
+}
+@keyframes ll-burst {
+  0%, 90%, 100% { transform: translate(0, 0); }
+  25%, 65%      { transform: translate(var(--ll-dx), var(--ll-dy)); }
+}
+
+/* Disappear: faces empty, then outline erases. */
+.logo-loader .ll-exit path { stroke-dasharray: 1 1; animation: ll-draw-out 1.2s ease-in-out both; }
+@keyframes ll-draw-out {
+  0%   { stroke-dashoffset: 0;  fill-opacity: 1; }
+  35%  { stroke-dashoffset: 0;  fill-opacity: 0; }
+  100% { stroke-dashoffset: -1; fill-opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .logo-loader, .logo-loader * { animation: none !important; transition: none !important; }
+}
+
+.logo-loader { --logo-loader-bg: var(--editor-bg-color); }

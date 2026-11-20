@@ -1,10 +1,12 @@
 /* BetterRascal. The worker owns the interpreter session. */
 (async () => {
   'use strict';
+  const finishLoading = window.startLogoLoader();
   if (!crossOriginIsolated) document.getElementById('status').textContent = 'Preparing isolation…';
   try {
     await window.betterRascalIsolation;
   } catch (error) {
+    await finishLoading();
     document.getElementById('status').textContent = 'Error';
     document.getElementById('output').textContent = `Runtime error: ${error.message}`;
     return;
@@ -284,6 +286,7 @@
   function fail(message) {
     const failed = worker; worker = null; ready = false; interrupting = false;
     void closePreview(); failed?.dispose();
+    finishLoading();
     text(pending?.entry || transcript, 'diagnostic', `Runtime error: ${message}\nAll session bindings are lost. Select Reset to start a new session.`);
     pending = null;
     for (const file of files.values()) { file.loadedCode = null; file.errorCode = null; label(file); }
@@ -311,7 +314,7 @@
         controls(busy ? 'Running' : 'Ready');
       };
       await current.ready;
-      if (worker === current) { ready = true; controls('Ready'); refreshInput(); }
+      if (worker === current) { ready = true; controls('Ready'); refreshInput(); await finishLoading(); }
     } catch (error) { if (startup === nextId && (!current || worker === current)) fail(error.message); }
   }
   function finishCommand(current, done, result) {

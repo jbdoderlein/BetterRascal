@@ -9,7 +9,8 @@
     "test:build": "python3 -m unittest discover -s tests -p \"test_*.py\"",
     "test:browser": "node tests/sdk-smoke.cjs && node tests/browser.cjs",
     "test:preview": "node tests/preview.cjs",
-    "test:pages": "node tests/pages.cjs"
+    "test:pages": "node tests/pages.cjs",
+    "test:loading": "node tests/loading.cjs"
   },
   "devDependencies": {
     "playwright": "^1.65.0"

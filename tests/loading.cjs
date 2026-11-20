@@ -1,0 +1,41 @@
+'use strict';
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const {spawn} = require('node:child_process');
+const {chromium} = require('playwright');
+(async () => {
+  const root = path.resolve(__dirname, '..');
+  const server = spawn('python3', [path.join(root,'scripts/serve.py'),'--port','0']);
+  const base = await new Promise((resolve,reject) => { let log=''; server.stdout.on('data',chunk=>{log+=chunk;const m=log.match(/http:\/\/127\.0\.0\.1:\d+/);if(m)resolve(m[0]);});server.on('error',reject); });
+  let browser;
+  try {
+    browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',args:['--no-sandbox']});
+    const page=await browser.newPage();
+    const errors=[];page.on('pageerror',error=>errors.push(error.message));
+    let release;
+    const gate=new Promise(resolve=>release=resolve);
+    await page.route('**/*.wasm',async route=>{await gate;await route.continue();});
+    await page.goto(base);
+    await page.locator('.logo-loader .ll-loop').waitFor();
+    assert.equal(await page.locator('#status').textContent(),'Loading…');
+    await page.screenshot({path:path.join(root,'tests/artifacts/loading.png')});
+    release();
+    await page.waitForFunction(()=>document.getElementById('status').textContent==='Ready');
+    await page.locator('.logo-loader').waitFor({state:'detached'});
+    await page.locator('#userinput').fill('1+2;');
+    await page.locator('#userinput').press('Control+Enter');
+    await page.locator('.value').filter({hasText:/^3$/}).waitFor();
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await page.reload();
+    await page.waitForFunction(()=>document.getElementById('status').textContent==='Ready');
+    await page.locator('.logo-loader').waitFor({state:'detached'});
+    await page.unroute('**/*.wasm');
+    await page.route('**/*.wasm',route=>route.abort());
+    await page.reload();
+    await page.waitForFunction(()=>document.getElementById('status').textContent==='Error');
+    await page.locator('.logo-loader').waitFor({state:'detached'});
+    assert.match(await page.locator('#output').textContent(),/Runtime error/);
+    assert.deepEqual(errors,[]);
+    console.log('Startup loading: delayed Wasm, ready input, reduced motion, and failed Wasm pass.');
+  } finally {await browser?.close();server.kill('SIGTERM');}
+})().catch(error=>{console.error(error);process.exitCode=1;});

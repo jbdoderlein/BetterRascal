@@ -120,3 +120,8 @@ Runtime and library notices remain in their packaged directories.
 
 Original project code is licensed under [MIT](LICENSE).
 Copied upstream code and assets retain their own licenses. See [third-party notices](THIRD_PARTY.md).
+
+The startup overlay uses the supplied animated logo. It remains visible until the first runtime is ready.
+Startup errors remove the overlay and keep the diagnostic visible. Reset does not show the initial overlay again.
+The IDE keeps its loader assets in `src/`. It does not require a newer SDK for this animation.
+Run `npm run test:loading` after the build to check delayed startup, failure, and reduced motion.

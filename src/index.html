@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="theme-color" content="#263238">
     <title>BetterRascal</title>
+    <link rel="stylesheet" href="css/logo-loader.css">
+    <script defer src="js/logo-loader.js"></script>
     <script src="isolation.js"></script>
     <link rel="stylesheet" href="css/icon.css">
     <link rel="stylesheet" id="css_theme" href="css/theme/material.css">
@@ -17,6 +19,34 @@
     <script defer src="js/app.js"></script>
 </head>
 <body>
+<!-- Logo loader. Put this block as the FIRST child of <body>. -->
+<div class="logo-loader" role="status" aria-label="Loading">
+  <svg class="ll-enter" viewBox="0 0 1780 1780" aria-hidden="true">
+    <g class="ll-spin">
+      <g transform="translate(86 5)" stroke="#4F6580" stroke-width="12" stroke-linejoin="round">
+        <path pathLength="1" class="ll-top" fill="#92C57A" d="M397,552 L589,552 L686,721 L494,721 Z"/>
+        <path pathLength="1" class="ll-right" fill="#72C8F3" d="M982,825 L1079,658 L1272,658 L1175,825 Z"/>
+        <path pathLength="1" class="ll-left" fill="#C4D441" d="M620,1235 L717,1067 L813,1235 L717,1403 Z"/>
+        <g class="ll-top">
+          <path pathLength="1" fill="#9AAFC5" d="M397,552 L692,41 L886,41 L589,552 Z"/>
+          <path pathLength="1" fill="#8DA4B4" d="M589,552 L886,41 L985,210 L960,250 C1030,268 1070,310 1100,358 L1191,517 L1095,685 L970,478 C955,452 930,436 900,436 C868,436 845,450 833,470 L806,519 L686,721 Z"/>
+          <path pathLength="1" fill="#778B9B" d="M806,519 L833,470 C845,450 868,436 900,436 C930,436 955,452 970,478 L1095,685 L900,685 Z"/>
+        </g>
+        <g class="ll-right">
+          <path pathLength="1" fill="#8DA4B4" d="M1175,825 L1272,658 L1410,897 C1430,932 1440,968 1440,1005 C1440,1043 1430,1082 1410,1118 L1312,1290 C1334,1253 1345,1214 1345,1175 C1345,1136 1334,1098 1312,1065 Z"/>
+          <path pathLength="1" fill="#778B9B" d="M982,825 L1175,825 L1312,1065 C1334,1098 1345,1136 1345,1175 C1345,1214 1334,1253 1312,1290 C1272,1358 1205,1400 1125,1400 L885,1400 L790,1235 L1062,1235 C1115,1235 1155,1195 1155,1148 C1155,1133 1151,1119 1143,1106 Z"/>
+          <path pathLength="1" fill="#9AAFC5" d="M885,1065 L1118,1065 L1143,1106 C1151,1119 1155,1133 1155,1148 C1155,1195 1115,1235 1062,1235 L790,1235 Z"/>
+        </g>
+        <g class="ll-left">
+          <path pathLength="1" fill="#9AAFC5" d="M5,1235 L316,694 L510,694 L343,983 L393,1068 L717,1067 L620,1235 Z"/>
+          <path pathLength="1" fill="#8DA4B4" d="M343,983 L510,694 L607,862 L487,1065 L393,1068 Z"/>
+          <path pathLength="1" fill="#778B9B" d="M5,1235 L620,1235 L717,1403 L101,1403 Z"/>
+        </g>
+      </g>
+    </g>
+  </svg>
+</div>
+
 <header class="topbar">
     <h1 class="visually-hidden">BetterRascal</h1>
     <ul id="editor-files" class="tabs" role="tablist" aria-label="Module files"></ul>
