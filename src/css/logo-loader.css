@@ -8,8 +8,16 @@
   z-index: 9999;
   display: grid;
   place-items: center;
+  align-content: center;
+  gap: 1rem;
   background: var(--logo-loader-bg, #EEF1F4); /* Set --logo-loader-bg to the app background color. */
   transition: opacity .35s ease;
+}
+.logo-loader-caption {
+  margin: 0;
+  color: var(--ui-text-color, #52667d);
+  font: 400 0.875rem/1.5 system-ui, sans-serif;
+  opacity: .8;
 }
 .logo-loader.is-hidden { opacity: 0; pointer-events: none; }
 .logo-loader svg { width: min(36vw, 200px); overflow: visible; }
