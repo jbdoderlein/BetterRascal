@@ -238,6 +238,38 @@ a {
     min-height: 0;
 }
 
+.checker-status:not(:empty) {
+    flex: 0 0 auto;
+    padding: 6px 12px;
+    border-top: 1px solid var(--help-margin-color);
+    background: var(--nav-bg-color);
+    color: var(--ui-text-color);
+    font-size: 0.85em;
+    overflow-wrap: anywhere;
+}
+
+.checker-diagnostics {
+    flex: 0 1 auto;
+    max-height: 25%;
+    overflow-y: auto;
+    margin: 0;
+    padding: 0 12px 6px 28px;
+    background: var(--nav-bg-color);
+    color: var(--ui-text-color);
+    font-size: 0.85em;
+}
+
+.checker-diagnostics button {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
 .resizer {
     flex: 0 0 auto;
     background-color: var(--resizer-bg-color);
@@ -406,6 +438,10 @@ a {
     height: 18px;
     margin: 0;
     accent-color: var(--action-button);
+}
+
+.checker-setting p {
+    margin: 4px 0 0 26px;
 }
 
 .buttons {

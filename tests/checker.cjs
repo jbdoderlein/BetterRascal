@@ -1,0 +1,118 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const {spawn} = require('node:child_process');
+const {once} = require('node:events');
+const path = require('node:path');
+const {chromium} = require('playwright');
+
+async function main() {
+  const server = spawn('python3', [path.join(__dirname, '../scripts/serve.py'), '--port', '0']);
+  server.stderr.resume();
+  let browser;
+  try {
+    let output = '';
+    for await (const chunk of server.stdout) {
+      output += chunk;
+      if (/http:\/\/127\.0\.0\.1:\d+/.test(output)) break;
+    }
+    const base = output.match(/http:\/\/127\.0\.0\.1:\d+/)?.[0];
+    assert.ok(base, 'Build dist/ before running the checker test.');
+    browser = await chromium.launch({
+      executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium',
+      args: ['--no-sandbox'],
+    });
+    const page = await browser.newPage();
+    const workers = [];
+    const errors = [];
+    const checkerRequests = [];
+    const isInterpreter = worker => !new URL(worker.url()).pathname.endsWith('/resource-io.js');
+    page.on('worker', worker => { if (isInterpreter(worker)) workers.push(worker); });
+    page.on('request', request => {
+      if (new URL(request.url()).pathname.endsWith('/checker/workspace.json')) checkerRequests.push(request);
+    });
+    page.on('pageerror', error => errors.push(error.message));
+    await page.goto(base);
+    await page.waitForFunction(() => document.getElementById('status').textContent === 'Ready');
+    assert.equal(workers.length, 1, 'Start only the REPL worker by default.');
+
+    const editor = page.locator('.code-box:not([hidden]) .cm-content');
+    const status = page.locator('#checker-status');
+    const settings = page.getByRole('button', {name: 'Settings and help'});
+    const optIn = page.getByRole('checkbox', {name: 'Type check on save'});
+    const closeSettings = page.getByRole('button', {name: 'Close settings and help'});
+    const invalid = 'module CheckerExample\n// 😀\nint answer() = "oops";';
+    const valid = invalid.replace('"oops"', '42');
+    const setSource = source => page.evaluate(code => editors[current_editor()].setValue(code), source);
+    const save = () => editor.press('Control+s');
+
+    await setSource(invalid);
+    await save();
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('betterrascal-workspace')));
+    assert.equal(saved.files.find(file => file.key === saved.active)?.code, invalid);
+    assert.equal(workers.length, 1, 'A save with the setting off starts no checker worker.');
+    assert.equal(await status.textContent(), '');
+    await settings.click();
+    await optIn.waitFor({timeout: 5000});
+    assert.equal(await optIn.isChecked(), false);
+    await optIn.check();
+    await closeSettings.click();
+
+    await setSource(valid);
+    await page.locator('#userinput').fill('6 * 7;');
+    await page.locator('#userinput').press('Control+Enter');
+    await page.locator('.entry .value').filter({hasText: /^42$/}).waitFor();
+    assert.equal(workers.length, 1, 'Opt-in, edits, and REPL commands wait for a save.');
+    assert.equal(checkerRequests.length, 0, 'Wait for the first save to request checker sources.');
+
+    await setSource(invalid.replace('"oops"', 'false'));
+    await Promise.all([page.waitForEvent('worker', {predicate: isInterpreter, timeout: 15000}), save()]);
+    await status.filter({hasText: /loading|checking|starting/i}).waitFor();
+    assert.equal(workers.length, 2, 'Checking starts a separate worker.');
+    await setSource(invalid);
+    await save();
+    await page.locator('#userinput').fill('6 * 8;');
+    await page.locator('#userinput').press('Control+Enter');
+    await page.locator('.entry .value').filter({hasText: /^48$/}).waitFor();
+    await status.filter({hasText: /1 (?:type )?error/i}).waitFor({timeout: 95000});
+    await page.getByRole('button', {name: /Return type .*int.* found .*str/}).click();
+    const selected = await page.evaluate(() => {
+      const state = editors[current_editor()].view.state;
+      const {from, to} = state.selection.main;
+      return state.sliceDoc(from, to);
+    });
+    assert.equal(selected, '"oops"', 'Select the last saved range after a Unicode character.');
+
+    await setSource(valid);
+    await status.filter({hasText: /save to check/i}).waitFor();
+    assert.equal(await page.locator('#checker-diagnostics').isVisible(), false);
+    await save();
+    await status.filter({hasText: /no (?:type )?errors|no (?:type )?issues/i}).waitFor();
+    assert.equal(workers.length, 2, 'Later saves reuse the checker worker.');
+    assert.equal(checkerRequests.length, 1, 'Reuse the loaded checker sources.');
+    await setSource('module CheckerExample\nimport UnknownCheckerDependency;\nint answer() = 42;');
+    await save();
+    await status.filter({hasText: /Cannot check.*saved source.*UnknownCheckerDependency/i}).waitFor();
+    await setSource('module CheckerExample\nint answer() = ;');
+    await save();
+    await page.getByRole('button', {name: 'Syntax error.'}).waitFor();
+
+    await settings.click();
+    await Promise.all([workers[1].waitForEvent('close'), optIn.uncheck()]);
+    await closeSettings.click();
+    assert.equal(await status.textContent(), '');
+    assert.equal(await page.locator('#checker-diagnostics').isVisible(), false);
+    await save();
+    assert.equal(workers.length, 2, 'A later save with opt-in off starts no worker.');
+    assert.deepEqual(errors, []);
+    console.log('Checker opt-in, save trigger, worker isolation, and status passed.');
+  } finally {
+    await browser?.close();
+    if (server.exitCode === null) {
+      server.kill();
+      await once(server, 'exit');
+    }
+  }
+}
+
+main().catch(error => { console.error(error); process.exitCode = 1; });

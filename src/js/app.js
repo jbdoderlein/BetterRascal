@@ -21,6 +21,7 @@
   let historyIndex = 0, draft = '', worker = null, ready = false, pending = null;
   let nextId = 0, interrupting = false, commandRevision = 0;
   let preview = null, previewRevision = 0;
+  let checker = null;
   const runtimeModules = import('../runtime/index.js');
   const libraryRoots = fetch(new URL('libraries.json', document.baseURI)).then(async response => {
     if (!response.ok) throw new Error(`Cannot load libraries.json: HTTP ${response.status}.`);
@@ -64,6 +65,68 @@
       storedFiles.set(file.key, saved); file.savedCode = code; label(file);
     } catch (error) {
       text(transcript, 'diagnostic', `Cannot save in browser storage: ${error.message}`); scroll();
+      return;
+    }
+    if (checker) checkSaved(file, code);
+  }
+
+  function checkSaved(file, code) {
+    const name = RascalLanguage.getModuleName(code) || 'EditorModule';
+    const sources = new Map();
+    for (const saved of storedFiles.values()) {
+      const module = RascalLanguage.getModuleName(saved.code);
+      if (module) sources.set(module, saved.code);
+    }
+    sources.set(name, code);
+    const job = {name, code, sources, phase: 'queued'};
+    file.check = job;
+    refreshChecker();
+    checker.enqueue(file.id, job);
+  }
+
+  function refreshChecker() {
+    const status = $('checker-status');
+    const list = $('checker-diagnostics');
+    const file = files.get(active);
+    const check = file?.check;
+    let message = '';
+    let diagnostics = [];
+    if (checker && file) {
+      if (!check || check.code !== editors[file.id].getValue()) message = 'Save to check this module.';
+      else if (check.phase === 'loading') message = `Loading checker for ${file.name}…`;
+      else if (check.phase === 'checking') message = `Checking ${file.name}…`;
+      else if (check.phase === 'queued') message = `Waiting to check ${file.name}…`;
+      else if (check.phase === 'failed') message = `Cannot check ${file.name}. ${check.error}`;
+      else {
+        diagnostics = check.diagnostics;
+        const errors = diagnostics.filter(diagnostic => diagnostic.severity === 'error').length;
+        message = errors ? `${file.name} · ${errors} ${errors === 1 ? 'error' : 'errors'}` : `${file.name} · No errors`;
+      }
+    }
+    if (status.textContent !== message) status.textContent = message;
+    list.replaceChildren();
+    list.hidden = diagnostics.length === 0;
+    for (const diagnostic of diagnostics) {
+      const row = document.createElement('li');
+      const name = diagnostic.source.replace(/^\/src\//, '').replace(/\.rsc$/, '').replaceAll('/', '::');
+      const target = name === check.name ? file : [...files.values()].find(other =>
+        RascalLanguage.getModuleName(editors[other.id].getValue()) === name);
+      const source = check.sources.get(name);
+      const label = name && name !== check.name ? `${name} · ${diagnostic.message}` : diagnostic.message;
+      if (target && source === editors[target.id].getValue()) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = label;
+        button.onclick = () => {
+          const characters = Array.from(source);
+          const from = characters.slice(0, diagnostic.offset).join('').length;
+          const to = from + characters.slice(diagnostic.offset, diagnostic.offset + diagnostic.length).join('').length;
+          activate(target.id);
+          editors[target.id].view.dispatch({selection: {anchor: from, head: to}, scrollIntoView: true});
+        };
+        row.append(button);
+      } else row.textContent = label;
+      list.append(row);
     }
   }
   const themes = ['material', 'monokai', 'mdn-like', 'pycharm'];
@@ -144,6 +207,7 @@
     editors[id].requestMeasure();
     editors[id].focus();
     controls($('status').textContent);
+    refreshChecker();
   }
   function uniqueName(name) {
     const names = new Set([...files.values()].map(f => f.name));
@@ -156,6 +220,7 @@
   function closeFile(id) {
     const file = files.get(id);
     if (editors[id].getValue() !== file.savedCode && !confirm(`Discard unsaved changes to ${file.name}?`)) return;
+    checker?.forget(id);
     editors[id].destroy();
     file.item.remove(); file.panel.remove();
     delete editors[id]; files.delete(id);
@@ -182,7 +247,7 @@
     files.set(id, file);
     editors[id] = new RascalEditor(panel, {
       value: code, label: `Module ${name}`, autocomplete,
-      onChange: () => { updateModuleName(file); label(file); },
+      onChange: () => { updateModuleName(file); label(file); if (checker) refreshChecker(); },
       onSubmit: () => submit(false, true), onSave: saveInBrowser,
     });
     tab.addEventListener('click', event => { event.preventDefault(); activate(id); });
@@ -422,6 +487,29 @@
     autocomplete = event.target.checked; write('autocomplete', autocomplete);
     Object.values(editors).forEach(editor => editor.setAutocomplete(autocomplete));
   };
+  const checkerSetting = $('checker-checkbox');
+  const manifestURL = new URL('runtime/manifest.json', document.baseURI);
+  void (async () => {
+    const response = await fetch(manifestURL);
+    if (!response.ok) return;
+    const manifest = await response.json();
+    if (!manifest.checker) return;
+    const {SavedModuleChecker} = await import('./checker.js');
+    const workspaceURL = new URL(manifest.checker, manifestURL);
+    function setChecker(enabled) {
+      checker?.dispose();
+      for (const file of files.values()) delete file.check;
+      checker = enabled ? new SavedModuleChecker(runtimeModules, workspaceURL, refreshChecker) : null;
+      refreshChecker();
+    }
+    checkerSetting.checked = read('checker-enabled', 'false') === 'true';
+    checkerSetting.onchange = () => {
+      write('checker-enabled', checkerSetting.checked);
+      setChecker(checkerSetting.checked);
+    };
+    $('checker-setting').hidden = false;
+    setChecker(checkerSetting.checked);
+  })().catch(error => { console.warn('Cannot configure the type checker.', error); });
   const resizer = new Resizer($('resizer'), 'H', { callbackMove: () => Object.values(editors).forEach(cm => cm.requestMeasure()) });
   const mobile = matchMedia('(max-width:600px)');
   let column = read('layout', 'H') === 'V';

@@ -68,6 +68,8 @@
 <main id="workspace" class="workspace">
     <section id="box_1" class="box editor-box" aria-label="Module editor">
         <div id="editorCollection" class="editor-collection"></div>
+        <div id="checker-status" class="checker-status" role="status" aria-atomic="true"></div>
+        <ul id="checker-diagnostics" class="checker-diagnostics" aria-label="Type checker diagnostics" hidden></ul>
     </section>
     <div id="resizer" class="resizer" data-resizer-type="H" tabindex="0" role="separator" aria-label="Resize editor and REPL" aria-orientation="vertical"></div>
     <section id="box_2" class="box console-box" aria-label="Rascal REPL">
@@ -123,6 +125,10 @@
     </div>
     <div class="checkboxes">
         <label><input id="autocomplete-checkbox" type="checkbox">Autocomplete while typing</label>
+        <div id="checker-setting" class="checker-setting" hidden>
+            <label><input id="checker-checkbox" type="checkbox" aria-describedby="checker-help">Type check on save</label>
+            <p id="checker-help">Ctrl/Cmd+S checks the module after it saves in this browser. The first check can take several seconds to load.</p>
+        </div>
     </div>
     <button id="reset" class="button" type="button">
         <i class="material-icons" aria-hidden="true">refresh</i>Reset Rascal interpreter</button>

@@ -65,6 +65,20 @@ Tab names follow module declarations. The asterisk identifies unsaved changes.
 Ctrl/Cmd+S saves the active file in browser storage. Page reload restores saved files.
 The toolbar Save button downloads a copy. It does not replace the browser save.
 
+### Type check on save
+
+Use an SDK built with `scripts/package.py --checker`. Open Settings and help
+and select **Type check on save**. Ctrl/Cmd+S saves the module and starts its
+check. The editor shows progress and results below the source. Select a
+diagnostic to go to its source range.
+
+The first check loads the checker in a separate worker. Later saves reuse it.
+The REPL has its own worker and session. Clear the setting to stop the checker
+and remove its results. The current browser solver handles small modules.
+Imports need saved editor sources. Some import groups reach the solver's
+execution limit. The IDE shows the failure and keeps the worker ready for
+another save.
+
 Enter evaluates a REPL command. Incomplete input continues on a new line.
 Ctrl/Cmd+Enter submits input without automatic continuation.
 The arrow keys recall command history. Ctrl+C or the Stop button interrupts execution.
@@ -89,6 +103,7 @@ The browser checks use `/usr/bin/chromium`. Set `CHROMIUM_PATH` to use another e
 The checks read enabled Content features from the SDK manifest.
 To run only the build checks, use `npm run test:build`.
 To run only the browser checks, use `npm run test:browser`.
+With a checker SDK, run `npm run test:checker` for the opt-in, save, and worker check.
 Run `node tests/browser.cjs --firefox` to check the UI with the Playwright Firefox installation.
 Build with the Salix pack and an SDK with interactive Content support. Then run `npm run test:preview`.
 This check uses the local Counter fixture and the selected Salix asset root.
