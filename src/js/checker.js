@@ -85,12 +85,17 @@ export class SavedModuleChecker {
     });
     if (result.diagnostic) {
       const diagnostic = result.diagnostic;
-      const {source, offset, length} = diagnostic.location;
+      const {source, offset, length, begin} = diagnostic.location;
       if (diagnostic.kind === 'ParseError' && source.startsWith(`${sourcePrefix}/`)) {
-        return [{source: new URL(source).pathname, offset, length, severity: 'error', message: 'Syntax error.'}];
+        const message = `Syntax error at line ${begin.line}, column ${begin.column + 1}.`;
+        return [{source: new URL(source).pathname, offset, length, severity: 'error', message}];
       }
       throw new Error(diagnostic.message);
     }
-    return JSON.parse(result.output.trimEnd().split('\n').at(-1));
+    const diagnostics = JSON.parse(result.output.trimEnd().split('\n').at(-1));
+    if (diagnostics.unavailableImport) {
+      throw new Error(`Import ${diagnostics.unavailableImport} needs a saved local module. Standard-library type models are unavailable in this checker.`);
+    }
+    return diagnostics;
   }
 }

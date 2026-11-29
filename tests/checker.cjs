@@ -45,6 +45,7 @@ async function main() {
     const valid = invalid.replace('"oops"', '42');
     const setSource = source => page.evaluate(code => editors[current_editor()].setValue(code), source);
     const save = () => editor.press('Control+s');
+    const example = await page.evaluate(() => editors[current_editor()].getValue());
 
     await setSource(invalid);
     await save();
@@ -90,12 +91,20 @@ async function main() {
     await status.filter({hasText: /no (?:type )?errors|no (?:type )?issues/i}).waitFor();
     assert.equal(workers.length, 2, 'Later saves reuse the checker worker.');
     assert.equal(checkerRequests.length, 1, 'Reuse the loaded checker sources.');
+    for (const source of [example, '\n' + example + '\nalias A = int;\n// End of module.\n']) {
+      await setSource(source);
+      await save();
+      await status.filter({hasText: 'Main.rsc · No errors'}).waitFor();
+    }
+    await setSource(example.replace('module Main\n', 'module Main\nimport List;\n'));
+    await save();
+    await status.filter({hasText: /Cannot check.*Import List.*Standard-library type models/i}).waitFor();
     await setSource('module CheckerExample\nimport UnknownCheckerDependency;\nint answer() = 42;');
     await save();
-    await status.filter({hasText: /Cannot check.*saved source.*UnknownCheckerDependency/i}).waitFor();
+    await status.filter({hasText: /Cannot check.*UnknownCheckerDependency.*saved local module/i}).waitFor();
     await setSource('module CheckerExample\nint answer() = ;');
     await save();
-    await page.getByRole('button', {name: 'Syntax error.'}).waitFor();
+    await page.getByRole('button', {name: /Syntax error at line 2, column \d+\./}).waitFor();
 
     await settings.click();
     await Promise.all([workers[1].waitForEvent('close'), optIn.uncheck()]);

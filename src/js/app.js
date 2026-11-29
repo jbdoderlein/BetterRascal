@@ -555,6 +555,6 @@
       if (file.key === restoredActive) restore = id;
     }
     if (restore !== null) activate(restore);
-  } else createFile('Main.rsc', 'module Main\n\nimport List;\n\nint increment(int n) = n + 1;\nlist[int] squares(list[int] xs) = [x*x | x <- xs];\n');
+  } else createFile('Main.rsc', 'module Main\n\nint increment(int n) = n + 1;\n');
   applyTheme(); layout(); refreshInput(); startWorker();
 })();

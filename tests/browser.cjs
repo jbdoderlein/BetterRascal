@@ -65,7 +65,7 @@ async function main() {
     assert.equal(await page.locator('.notice').count(),0);checks++;
     assert.deepEqual((await evaluate('import IO;')).diagnostic,[]);checks++;
     await value('readFile(|project://sample/config.txt|);','"browser project"');
-    await value('squares([1,2,3]);','[1,4,9]');
+    await value('[x*x | x <- [1,2,3]];','[1,4,9]');
     assert.ok(!requests.some(p=>p.endsWith('PackProbe.rsc')));
     assert.deepEqual((await evaluate('import PackProbe;')).diagnostic,[]);checks++;
     await value('packAnswer();','73');
