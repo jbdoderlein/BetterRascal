@@ -26,10 +26,13 @@ async function main() {
     const workers = [];
     const errors = [];
     const checkerRequests = [];
+    const modelRequests = [];
     const isInterpreter = worker => !new URL(worker.url()).pathname.endsWith('/resource-io.js');
     page.on('worker', worker => { if (isInterpreter(worker)) workers.push(worker); });
     page.on('request', request => {
-      if (new URL(request.url()).pathname.endsWith('/checker/workspace.json')) checkerRequests.push(request);
+      const path = new URL(request.url()).pathname;
+      if (path.endsWith('/checker/workspace.json')) checkerRequests.push(request);
+      if (path.includes('/checker/models/')) modelRequests.push(path);
     });
     page.on('pageerror', error => errors.push(error.message));
     await page.goto(base);
@@ -96,9 +99,11 @@ async function main() {
       await save();
       await status.filter({hasText: 'Main.rsc · No errors'}).waitFor();
     }
-    await setSource(example.replace('module Main\n', 'module Main\nimport List;\n'));
+    assert.deepEqual(modelRequests, [], 'Modules without imports fetch no type models.');
+    await setSource('module Main\nimport Map;\npublic set[int] keys(map[int,str] input) = domain(input);\n');
     await save();
-    await status.filter({hasText: /Cannot check.*Import List.*Standard-library type models/i}).waitFor();
+    await status.filter({hasText: 'Main.rsc · No errors'}).waitFor();
+    assert.deepEqual(modelRequests, ['/runtime/checker/models/Map.tpl']);
     await setSource('module CheckerExample\nimport UnknownCheckerDependency;\nint answer() = 42;');
     await save();
     await status.filter({hasText: /Cannot check.*UnknownCheckerDependency.*saved local module/i}).waitFor();

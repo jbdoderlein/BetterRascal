@@ -74,10 +74,10 @@ diagnostic to go to its source range.
 
 The first check loads the checker in a separate worker. Later saves reuse it.
 The REPL has its own worker and session. Clear the setting to stop the checker
-and remove its results. The current browser solver handles small modules.
-Imports need saved editor sources. Some import groups reach the solver's
-execution limit. The IDE shows the failure and keeps the worker ready for
-another save.
+and remove its results. The checker can use saved editor sources and the
+standard-library type models in the SDK. It loads library models on demand.
+Some import groups reach interpreter limits. The IDE reports the failure and
+keeps the worker ready for another save.
 
 Enter evaluates a REPL command. Incomplete input continues on a new line.
 Ctrl/Cmd+Enter submits input without automatic continuation.

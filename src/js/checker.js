@@ -38,7 +38,10 @@ export class SavedModuleChecker {
       this.runtimeModules, workspaceAt(this.workspaceURL, this.abort.signal),
     ]);
     this.abort.signal.throwIfAborted();
-    this.runtime = new RascalRuntime({wasmURL});
+    this.runtime = new RascalRuntime({
+      wasmURL,
+      projectRoots: {'checker-models': new URL('./models/', this.workspaceURL).href},
+    });
     this.runtime.onFatal = () => { this.workspace = null; this.runtime = null; };
     await this.runtime.ready;
     const result = await this.runtime.evaluate({source: commandSource, code: 'true;', workspace});
@@ -94,7 +97,7 @@ export class SavedModuleChecker {
     }
     const diagnostics = JSON.parse(result.output.trimEnd().split('\n').at(-1));
     if (diagnostics.unavailableImport) {
-      throw new Error(`Import ${diagnostics.unavailableImport} needs a saved local module. Standard-library type models are unavailable in this checker.`);
+      throw new Error(`Import ${diagnostics.unavailableImport} needs a saved local module or a compatible type model.`);
     }
     return diagnostics;
   }
