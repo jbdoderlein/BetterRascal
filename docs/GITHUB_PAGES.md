@@ -7,7 +7,8 @@ All deployed files are public, including JavaScript, Wasm, Rascal sources, and a
 ## Deployment
 
 `.github/workflows/pages.yml` builds and deploys `dist/` on pushes to `main` and on manual runs.
-It downloads the private `v0.1.1` runtime release and checks its archive hash before extraction.
+It downloads the private `v0.1.2` runtime release and checks its archive hash before extraction.
+This SDK includes the checker. Enable **Type check on save** in Settings and help to use it.
 The default deployment has no optional library packs.
 
 In **Settings > Pages**, set **Source** to **GitHub Actions**.
@@ -43,7 +44,7 @@ If worker registration fails, startup displays an error. If isolation still fail
 Hosts that already supply the isolation headers start directly without installing a worker.
 
 Salix application frames remain opaque and allow scripts.
-Runtime 0.1.1 requests scripts and stylesheets with anonymous CORS unless the document specifies a `crossorigin` attribute.
+The runtime requests scripts and stylesheets with anonymous CORS unless the document specifies a `crossorigin` attribute.
 Asset hosts must supply suitable CORS headers. GitHub Pages supplies `Access-Control-Allow-Origin: *`.
 
 ## Checks
