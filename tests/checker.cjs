@@ -151,7 +151,10 @@ async function main() {
       'module demo::Support', '// 😀', 'public int increment(int n) = n + 1;',
       'public int pick(int n) = n;', 'public str pick(str s) = s;',
     ].join('\n');
-    const callerSource = 'module DefinitionCaller\nimport demo::Support;\n// 😀\nint answer() = increment(41);\n';
+    const callerSource = [
+      'module DefinitionCaller', 'import demo::Support;', 'import List;', '// 😀',
+      'int answer() = increment(41) + size([1, 2]);', 'int emptySize() = size([]);', '',
+    ].join('\n');
     await page.getByRole('button', {name: 'New module'}).click();
     await setSource(definitionSource);
     await save();
@@ -161,6 +164,7 @@ async function main() {
     await save();
     const callerTab = page.getByRole('tab', {name: /DefinitionCaller\.rsc/});
     await status.filter({hasText: 'DefinitionCaller.rsc · No errors'}).waitFor();
+    assert.ok(modelRequests.includes('/runtime/checker/models/List.tpl'));
     await clickDefinition('increment');
     assert.equal(await supportTab.getAttribute('aria-selected'), 'true');
     const definitionText = await page.evaluate(() => {
