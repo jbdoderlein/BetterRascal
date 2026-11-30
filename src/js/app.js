@@ -111,7 +111,10 @@
   }
 
   function refreshEditorChecks(lookup) {
-    const pending = new Map([...files.keys()].map(id => [id, {diagnostics: new Map(), types: [], sequence: 0}]));
+    const pending = new Map([...files.keys()].map(id => [id, {
+      diagnostics: new Map(), types: [], sequence: 0,
+      definitions: new Map(), definitionSequence: 0,
+    }]));
     if (checker) {
       for (const owner of files.values()) {
         const check = owner.check;
@@ -136,12 +139,68 @@
           }
           update.types.push({from, to, type: type.type});
         }
+        for (const definition of check.definitions) {
+          const origin = checkedRange(owner, check, definition, lookup);
+          if (!origin || origin.from === origin.to) continue;
+          const update = pending.get(origin.target.id);
+          if (check.sequence < update.definitionSequence) continue;
+          if (check.sequence > update.definitionSequence) {
+            update.definitions.clear();
+            update.definitionSequence = check.sequence;
+          }
+          const destination = checkedRange(owner, check, definition.target, lookup);
+          if (!destination) continue;
+          const {from, to} = origin;
+          const key = `${from}:${to}`;
+          if (!update.definitions.has(key)) update.definitions.set(key, {from, to, targets: new Map()});
+          update.definitions.get(key).targets.set(
+            `${destination.target.id}:${destination.from}:${destination.to}`, destination);
+        }
       }
     }
-    for (const [id, {diagnostics, types}] of pending) {
+    for (const [id, {diagnostics, types, definitions}] of pending) {
       editors[id].setDiagnostics([...diagnostics.values()]);
       editors[id].setTypes(types);
+      files.get(id).definitions = definitions;
     }
+  }
+
+  function selectSource({target, from, to}) {
+    activate(target.id);
+    editors[target.id].view.dispatch({selection: {anchor: from, head: to}, scrollIntoView: true});
+  }
+
+  function goToDefinition(file, position, side) {
+    let closest;
+    for (const range of file.definitions.values()) {
+      if (position < range.from || position > range.to ||
+          (position === range.from && side < 0) || (position === range.to && side > 0)) continue;
+      if (!closest || range.to - range.from < closest.to - closest.from) closest = range;
+    }
+    if (!closest) return false;
+    const targets = [...closest.targets.values()];
+    if (targets.length === 1) {
+      selectSource(targets[0]);
+    } else {
+      const dialog = $('definition-dialog');
+      const choices = $('definition-choices');
+      choices.replaceChildren();
+      targets.sort((a, b) => a.target.name.localeCompare(b.target.name) || a.from - b.from);
+      for (const destination of targets) {
+        const {target, from} = destination;
+        const line = editors[target.id].view.state.doc.lineAt(from);
+        const choice = document.createElement('button');
+        choice.type = 'button';
+        choice.className = 'button';
+        choice.textContent = `${target.name}:${line.number}:${from - line.from + 1}`;
+        choice.onclick = () => { dialog.close(); selectSource(destination); };
+        const row = document.createElement('li');
+        row.append(choice);
+        choices.append(row);
+      }
+      dialog.showModal();
+    }
+    return true;
   }
 
   function refreshChecker() {
@@ -176,14 +235,10 @@
       const range = checkedRange(file, check, diagnostic, lookup);
       const label = name && name !== check.name ? `${name} · ${diagnostic.message}` : diagnostic.message;
       if (range) {
-        const {target, from, to} = range;
         const button = document.createElement('button');
         button.type = 'button';
         button.textContent = label;
-        button.onclick = () => {
-          activate(target.id);
-          editors[target.id].view.dispatch({selection: {anchor: from, head: to}, scrollIntoView: true});
-        };
+        button.onclick = () => selectSource(range);
         row.append(button);
       } else row.textContent = label;
       list.append(row);
@@ -198,7 +253,7 @@
   for (const button of document.querySelectorAll('[data-close-dialog]')) {
     button.addEventListener('click', () => $(button.dataset.closeDialog).close());
   }
-  for (const dialog of [help, saveModal]) {
+  for (const dialog of [help, saveModal, $('definition-dialog')]) {
     dialog.addEventListener('click', event => {
       if (event.target !== dialog) return;
       const rect = dialog.getBoundingClientRect();
@@ -309,6 +364,7 @@
       value: code, label: `Module ${name}`, autocomplete,
       onChange: () => { updateModuleName(file); label(file); if (checker) refreshChecker(); },
       onSubmit: () => submit(false, true), onSave: saveInBrowser,
+      onDefinition: (position, side) => goToDefinition(file, position, side),
     });
     tab.addEventListener('click', event => { event.preventDefault(); activate(id); });
     tab.addEventListener('keydown', event => {

@@ -53,7 +53,7 @@
   }
 
   class RascalEditor {
-    constructor(parent, {value = '', label = 'Rascal code editor', autocomplete = false, onChange, onSubmit, onSave} = {}) {
+    constructor(parent, {value = '', label = 'Rascal code editor', autocomplete = false, onChange, onSubmit, onSave, onDefinition} = {}) {
       this._label = new CM.Compartment();
       this._completion = new CM.Compartment();
       this._diagnostics = '[]';
@@ -70,6 +70,13 @@
             CM.highlightSelectionMatches(), CM.indentUnit.of('  '), CM.EditorState.tabSize.of(2),
             RascalLanguage.language, CM.syntaxHighlighting(highlight), theme,
             CM.hoverTooltip((_, position, side) => this._typeTooltip(position, side), {hideOnChange: true}),
+            CM.Prec.highest(CM.EditorView.domEventHandlers({
+              mousedown(event, view) {
+                if (event.button !== 0 || !(event.ctrlKey || event.metaKey)) return false;
+                const hit = view.posAndSideAtCoords({x: event.clientX, y: event.clientY});
+                return hit ? Boolean(onDefinition?.(hit.pos, hit.assoc)) : false;
+              },
+            })),
             this._completion.of(this._autocompletion(autocomplete)),
             this._label.of(CM.EditorView.contentAttributes.of({'aria-label': label})),
             CM.Prec.highest(CM.keymap.of([

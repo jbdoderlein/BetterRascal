@@ -48,15 +48,21 @@ async function main() {
     const valid = invalid.replace('"oops"', '42');
     const setSource = source => page.evaluate(code => editors[current_editor()].setValue(code), source);
     const save = () => editor.press('Control+s');
+    const coordinates = text => page.evaluate(token => {
+      const view = editors[current_editor()].view;
+      const position = view.state.doc.toString().indexOf(token);
+      const first = view.coordsAtPos(position);
+      const next = view.coordsAtPos(position + 1);
+      return {x: (first.left + next.left) / 2, y: (first.top + first.bottom) / 2};
+    }, text);
     const hover = async text => {
-      const {x, y} = await page.evaluate(token => {
-        const view = editors[current_editor()].view;
-        const position = view.state.doc.toString().indexOf(token);
-        const first = view.coordsAtPos(position);
-        const next = view.coordsAtPos(position + 1);
-        return {x: (first.left + next.left) / 2, y: (first.top + first.bottom) / 2};
-      }, text);
+      const {x, y} = await coordinates(text);
       await page.mouse.move(x, y);
+    };
+    const clickDefinition = async (text, modifier = 'Control') => {
+      const {x, y} = await coordinates(text);
+      await page.keyboard.down(modifier);
+      try { await page.mouse.click(x, y); } finally { await page.keyboard.up(modifier); }
     };
     const example = await page.evaluate(() => editors[current_editor()].getValue());
 
@@ -141,6 +147,59 @@ async function main() {
     await save();
     await page.getByRole('button', {name: /Syntax error at line 2, column \d+\./}).waitFor();
 
+    const definitionSource = [
+      'module demo::Support', '// 😀', 'public int increment(int n) = n + 1;',
+      'public int pick(int n) = n;', 'public str pick(str s) = s;',
+    ].join('\n');
+    const callerSource = 'module DefinitionCaller\nimport demo::Support;\n// 😀\nint answer() = increment(41);\n';
+    await page.getByRole('button', {name: 'New module'}).click();
+    await setSource(definitionSource);
+    await save();
+    const supportTab = page.getByRole('tab', {name: 'Support.rsc'});
+    await page.getByRole('button', {name: 'New module'}).click();
+    await setSource(callerSource);
+    await save();
+    const callerTab = page.getByRole('tab', {name: /DefinitionCaller\.rsc/});
+    await status.filter({hasText: 'DefinitionCaller.rsc · No errors'}).waitFor();
+    await clickDefinition('increment');
+    assert.equal(await supportTab.getAttribute('aria-selected'), 'true');
+    const definitionText = await page.evaluate(() => {
+      const {doc, selection} = editors[current_editor()].view.state;
+      return doc.sliceString(selection.main.from, selection.main.to);
+    });
+    assert.equal(definitionText, 'increment');
+    await callerTab.click();
+    await clickDefinition('increment', 'Meta');
+    assert.equal(await supportTab.getAttribute('aria-selected'), 'true');
+    await callerTab.click();
+    await setSource(callerSource.replace('// 😀', '// Edited 😀'));
+    await clickDefinition('increment');
+    assert.equal(await callerTab.getAttribute('aria-selected'), 'true', 'An edited caller clears its links.');
+    await setSource(callerSource);
+    await supportTab.click();
+    await setSource(definitionSource.replace('// 😀', '// Edited 😀'));
+    await callerTab.click();
+    await clickDefinition('increment');
+    assert.equal(await callerTab.getAttribute('aria-selected'), 'true', 'An edited target clears incoming links.');
+
+    await supportTab.click();
+    await setSource(definitionSource);
+    await callerTab.click();
+    await setSource(callerSource + 'value reference = pick;\n');
+    await save();
+    await status.filter({hasText: 'DefinitionCaller.rsc · No errors'}).waitFor();
+    await clickDefinition('pick');
+    const chooser = page.getByRole('dialog', {name: 'Go to definition'});
+    assert.deepEqual(await chooser.locator('li button').allTextContents(),
+      ['Support.rsc:4:12', 'Support.rsc:5:12']);
+    await chooser.getByRole('button', {name: 'Support.rsc:5:12'}).click();
+    assert.equal(await supportTab.getAttribute('aria-selected'), 'true');
+    const picked = await page.evaluate(() => {
+      const {doc, selection} = editors[current_editor()].view.state;
+      return doc.lineAt(selection.main.from).text;
+    });
+    assert.equal(picked, 'public str pick(str s) = s;');
+
     await settings.click();
     await Promise.all([workers[1].waitForEvent('close'), optIn.uncheck()]);
     await closeSettings.click();
@@ -149,7 +208,7 @@ async function main() {
     await save();
     assert.equal(workers.length, 2, 'A later save with opt-in off starts no worker.');
     assert.deepEqual(errors, []);
-    console.log('Checker opt-in, save trigger, worker isolation, and status passed.');
+    console.log('Checker opt-in, diagnostics, type hover, and definition navigation passed.');
   } finally {
     await browser?.close();
     if (server.exitCode === null) {

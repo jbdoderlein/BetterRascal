@@ -74,6 +74,10 @@ an underline to read the message, or select a diagnostic below the editor
 to go to its source range. Editing the source clears its old marks.
 Hover over a checked expression or name to see its inferred type. Save
 after an edit to refresh the type information.
+Ctrl+click a checked reference to go to its definition in a saved workspace
+module. Use Cmd+click on macOS. When the checker finds several targets, choose
+one from the list. After editing the definition, save its module and save
+the caller again to refresh the link.
 
 The first check loads the checker in a separate worker. Later saves reuse it.
 The REPL has its own worker and session. Clear the setting to stop the checker
