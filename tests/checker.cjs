@@ -48,6 +48,16 @@ async function main() {
     const valid = invalid.replace('"oops"', '42');
     const setSource = source => page.evaluate(code => editors[current_editor()].setValue(code), source);
     const save = () => editor.press('Control+s');
+    const hover = async text => {
+      const {x, y} = await page.evaluate(token => {
+        const view = editors[current_editor()].view;
+        const position = view.state.doc.toString().indexOf(token);
+        const first = view.coordsAtPos(position);
+        const next = view.coordsAtPos(position + 1);
+        return {x: (first.left + next.left) / 2, y: (first.top + first.bottom) / 2};
+      }, text);
+      await page.mouse.move(x, y);
+    };
     const example = await page.evaluate(() => editors[current_editor()].getValue());
 
     await setSource(invalid);
@@ -78,7 +88,10 @@ async function main() {
     await page.locator('#userinput').fill('6 * 8;');
     await page.locator('#userinput').press('Control+Enter');
     await page.locator('.entry .value').filter({hasText: /^48$/}).waitFor();
-    await status.filter({hasText: /1 (?:type )?error/i}).waitFor({timeout: 95000});
+    await status.filter({hasText: /No errors|\d+ errors?|Cannot check/}).waitFor({timeout: 95000});
+    assert.equal(await status.textContent(), 'CheckerExample.rsc · 1 error', errors.join('\n'));
+    const squiggles = page.locator('.code-box:not([hidden]) .cm-lintRange-error');
+    assert.equal((await squiggles.allTextContents()).join(''), '"oops"');
     await page.getByRole('button', {name: /Return type .*int.* found .*str/}).click();
     const selected = await page.evaluate(() => {
       const state = editors[current_editor()].view.state;
@@ -90,8 +103,14 @@ async function main() {
     await setSource(valid);
     await status.filter({hasText: /save to check/i}).waitFor();
     assert.equal(await page.locator('#checker-diagnostics').isVisible(), false);
+    assert.equal(await squiggles.count(), 0, 'Edits clear marks for the saved version.');
     await save();
     await status.filter({hasText: /no (?:type )?errors|no (?:type )?issues/i}).waitFor();
+    await hover('42');
+    const type = page.locator('.rascal-type-hover');
+    await type.filter({hasText: /^int$/}).waitFor({timeout: 5000});
+    await setSource(valid + '\n');
+    await type.waitFor({state: 'hidden'});
     assert.equal(workers.length, 2, 'Later saves reuse the checker worker.');
     assert.equal(checkerRequests.length, 1, 'Reuse the loaded checker sources.');
     for (const source of [example, '\n' + example + '\nalias A = int;\n// End of module.\n']) {
@@ -104,6 +123,7 @@ async function main() {
     await save();
     await status.filter({hasText: /No errors|\d+ errors?|Cannot check/}).waitFor();
     assert.equal(await status.textContent(), 'Main.rsc · 1 error');
+    assert.equal((await squiggles.allTextContents()).join(''), '"yo"');
     await page.getByRole('button', {name: /Argument 0 should have type `int`, found `str`/}).click();
     const argument = await page.evaluate(() => {
       const {doc, selection} = editors[current_editor()].view.state;

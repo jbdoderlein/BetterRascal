@@ -63,7 +63,9 @@ export class SavedModuleChecker {
         this.pending.delete(id);
         job.phase = 'checking';
         this.onChange();
-        job.diagnostics = await this.check(job);
+        const {diagnostics, types} = await this.check(job);
+        job.diagnostics = diagnostics;
+        job.types = types;
         job.phase = 'done';
       } catch (error) {
         if (this.pending.get(id) === job) this.pending.delete(id);
@@ -91,14 +93,17 @@ export class SavedModuleChecker {
       const {source, offset, length, begin} = diagnostic.location;
       if (diagnostic.kind === 'ParseError' && source.startsWith(`${sourcePrefix}/`)) {
         const message = `Syntax error at line ${begin.line}, column ${begin.column + 1}.`;
-        return [{source: new URL(source).pathname, offset, length, severity: 'error', message}];
+        return {diagnostics: [{source: new URL(source).pathname, offset, length, severity: 'error', message}], types: []};
       }
       throw new Error(diagnostic.message);
     }
-    const diagnostics = JSON.parse(result.output.trimEnd().split('\n').at(-1));
-    if (diagnostics.unavailableImport) {
-      throw new Error(`Import ${diagnostics.unavailableImport} needs a saved local module or a compatible type model.`);
+    const report = JSON.parse(result.output.trimEnd().split('\n').at(-1));
+    if (report.unavailableImport) {
+      throw new Error(`Import ${report.unavailableImport} needs a saved local module or a compatible type model.`);
     }
-    return diagnostics;
+    if (!Array.isArray(report.diagnostics) || !Array.isArray(report.types)) {
+      throw new Error('The checker SDK did not return diagnostics and types.');
+    }
+    return report;
   }
 }

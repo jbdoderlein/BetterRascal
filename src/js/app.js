@@ -22,6 +22,7 @@
   let nextId = 0, interrupting = false, commandRevision = 0;
   let preview = null, previewRevision = 0;
   let checker = null;
+  let checkSequence = 0;
   const runtimeModules = import('../runtime/index.js');
   const libraryRoots = fetch(new URL('libraries.json', document.baseURI)).then(async response => {
     if (!response.ok) throw new Error(`Cannot load libraries.json: HTTP ${response.status}.`);
@@ -78,13 +79,76 @@
       if (module) sources.set(module, saved.code);
     }
     sources.set(name, code);
-    const job = {name, code, sources, phase: 'queued'};
+    const job = {name, code, sources, phase: 'queued', sequence: ++checkSequence};
     file.check = job;
     refreshChecker();
     checker.enqueue(file.id, job);
   }
 
+  function checkedModule(source) {
+    return source.replace(/^\/src\//, '').replace(/\.rsc$/, '').replaceAll('/', '::');
+  }
+
+  function checkedRange(file, check, span, {byName, buffers, offsets}) {
+    const name = checkedModule(span.source);
+    const target = name === check.name ? file : byName.get(name);
+    const source = check.sources.get(name);
+    if (!target || source !== buffers.get(target.id)) return null;
+    if (!offsets.has(target.id)) {
+      const positions = [0];
+      let position = 0;
+      for (const character of source) {
+        position += character.length;
+        positions.push(position);
+      }
+      offsets.set(target.id, positions);
+    }
+    const positions = offsets.get(target.id);
+    const from = positions[span.offset];
+    const to = positions[span.offset + span.length];
+    if (from === undefined || to === undefined || to < from) return null;
+    return {target, from, to};
+  }
+
+  function refreshEditorChecks(lookup) {
+    const pending = new Map([...files.keys()].map(id => [id, {diagnostics: new Map(), types: [], sequence: 0}]));
+    if (checker) {
+      for (const owner of files.values()) {
+        const check = owner.check;
+        if (check?.phase !== 'done' || check.code !== lookup.buffers.get(owner.id)) continue;
+        for (const diagnostic of check.diagnostics) {
+          const range = checkedRange(owner, check, diagnostic, lookup);
+          if (!range) continue;
+          const {target, from, to} = range;
+          const {severity, message} = diagnostic;
+          const mark = {from, to, severity, message};
+          pending.get(target.id).diagnostics.set(JSON.stringify(mark), mark);
+        }
+        for (const type of check.types) {
+          const range = checkedRange(owner, check, type, lookup);
+          if (!range || range.from === range.to) continue;
+          const {target, from, to} = range;
+          const update = pending.get(target.id);
+          if (check.sequence < update.sequence) continue;
+          if (check.sequence > update.sequence) {
+            update.types = [];
+            update.sequence = check.sequence;
+          }
+          update.types.push({from, to, type: type.type});
+        }
+      }
+    }
+    for (const [id, {diagnostics, types}] of pending) {
+      editors[id].setDiagnostics([...diagnostics.values()]);
+      editors[id].setTypes(types);
+    }
+  }
+
   function refreshChecker() {
+    const buffers = new Map([...files.keys()].map(id => [id, editors[id].getValue()]));
+    const byName = new Map([...files.values()].map(file => [RascalLanguage.getModuleName(buffers.get(file.id)), file]));
+    const lookup = {byName, buffers, offsets: new Map()};
+    refreshEditorChecks(lookup);
     const status = $('checker-status');
     const list = $('checker-diagnostics');
     const file = files.get(active);
@@ -92,7 +156,7 @@
     let message = '';
     let diagnostics = [];
     if (checker && file) {
-      if (!check || check.code !== editors[file.id].getValue()) message = 'Save to check this module.';
+      if (!check || check.code !== buffers.get(file.id)) message = 'Save to check this module.';
       else if (check.phase === 'loading') message = `Loading checker for ${file.name}…`;
       else if (check.phase === 'checking') message = `Checking ${file.name}…`;
       else if (check.phase === 'queued') message = `Waiting to check ${file.name}…`;
@@ -108,19 +172,15 @@
     list.hidden = diagnostics.length === 0;
     for (const diagnostic of diagnostics) {
       const row = document.createElement('li');
-      const name = diagnostic.source.replace(/^\/src\//, '').replace(/\.rsc$/, '').replaceAll('/', '::');
-      const target = name === check.name ? file : [...files.values()].find(other =>
-        RascalLanguage.getModuleName(editors[other.id].getValue()) === name);
-      const source = check.sources.get(name);
+      const name = checkedModule(diagnostic.source);
+      const range = checkedRange(file, check, diagnostic, lookup);
       const label = name && name !== check.name ? `${name} · ${diagnostic.message}` : diagnostic.message;
-      if (target && source === editors[target.id].getValue()) {
+      if (range) {
+        const {target, from, to} = range;
         const button = document.createElement('button');
         button.type = 'button';
         button.textContent = label;
         button.onclick = () => {
-          const characters = Array.from(source);
-          const from = characters.slice(0, diagnostic.offset).join('').length;
-          const to = from + characters.slice(diagnostic.offset, diagnostic.offset + diagnostic.length).join('').length;
           activate(target.id);
           editors[target.id].view.dispatch({selection: {anchor: from, head: to}, scrollIntoView: true});
         };
@@ -227,7 +287,7 @@
     if (active === id) {
       if (files.size) activate(files.keys().next().value);
       else createFile('Main.rsc', 'module Main\n\n');
-    }
+    } else refreshChecker();
   }
   function createFile(name, code, key = crypto.randomUUID()) {
     name = uniqueName(name);

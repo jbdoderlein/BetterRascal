@@ -16,6 +16,7 @@
     '.cm-selectionMatch': {backgroundColor: 'var(--editor-code-highlight-color)'},
     '&.cm-focused .cm-matchingBracket': {backgroundColor: 'transparent', outline: '1px solid var(--code-brackets)'},
     '.cm-tooltip': {backgroundColor: 'var(--help-bg-color)', color: 'var(--ui-text-color)', border: '1px solid var(--help-margin-color)'},
+    '.cm-tooltip.rascal-type-hover': {padding: '4px 8px', fontFamily: 'monospace', whiteSpace: 'pre-wrap'},
     '.cm-tooltip.cm-tooltip-autocomplete': {backgroundColor: 'var(--toplevel-bg-color)', border: 'none', fontSize: 'var(--hint-font-size)'},
     '.cm-tooltip-autocomplete > ul > li': {color: 'var(--code-text-color)'},
     '.cm-tooltip-autocomplete > ul > li[aria-selected]': {backgroundColor: 'var(--editor-selection-bg-color)', color: 'var(--code-text-color)'},
@@ -55,6 +56,9 @@
     constructor(parent, {value = '', label = 'Rascal code editor', autocomplete = false, onChange, onSubmit, onSave} = {}) {
       this._label = new CM.Compartment();
       this._completion = new CM.Compartment();
+      this._diagnostics = '[]';
+      this._types = [];
+      this._typeSignature = '[]';
       const run = callback => () => { callback?.(this); return true; };
       this.view = new CM.EditorView({
         parent,
@@ -65,6 +69,7 @@
             CM.EditorState.allowMultipleSelections.of(true), CM.indentOnInput(), CM.bracketMatching(), CM.closeBrackets(),
             CM.highlightSelectionMatches(), CM.indentUnit.of('  '), CM.EditorState.tabSize.of(2),
             RascalLanguage.language, CM.syntaxHighlighting(highlight), theme,
+            CM.hoverTooltip((_, position, side) => this._typeTooltip(position, side), {hideOnChange: true}),
             this._completion.of(this._autocompletion(autocomplete)),
             this._label.of(CM.EditorView.contentAttributes.of({'aria-label': label})),
             CM.Prec.highest(CM.keymap.of([
@@ -93,6 +98,37 @@
     getModuleName() { return RascalLanguage.getModuleName(this.getValue()); }
     setLabel(label) { this.view.dispatch({effects: this._label.reconfigure(CM.EditorView.contentAttributes.of({'aria-label': label}))}); }
     setAutocomplete(enabled) { this.view.dispatch({effects: this._completion.reconfigure(this._autocompletion(enabled))}); }
+    setDiagnostics(diagnostics) {
+      const signature = JSON.stringify(diagnostics);
+      if (signature === this._diagnostics) return;
+      this.view.dispatch(CM.setDiagnostics(this.view.state, diagnostics));
+      this._diagnostics = signature;
+    }
+    setTypes(types) {
+      const signature = JSON.stringify(types);
+      if (signature === this._typeSignature) return;
+      this._typeSignature = signature;
+      this._types = types;
+      this.view.dispatch({effects: CM.closeHoverTooltips});
+    }
+    _typeTooltip(position, side) {
+      let closest;
+      for (const range of this._types) {
+        if (position < range.from || position > range.to ||
+            (position === range.from && side < 0) || (position === range.to && side > 0)) continue;
+        if (!closest || range.to - range.from < closest.to - closest.from) closest = range;
+      }
+      if (!closest) return null;
+      return {
+        pos: closest.from, end: closest.to, above: true,
+        create() {
+          const dom = document.createElement('div');
+          dom.className = 'rascal-type-hover';
+          dom.textContent = closest.type;
+          return {dom};
+        },
+      };
+    }
     requestMeasure() { this.view.requestMeasure(); }
     focus() { this.view.focus(); }
     hasFocus() { return this.view.hasFocus; }

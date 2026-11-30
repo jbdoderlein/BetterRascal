@@ -69,8 +69,11 @@ The toolbar Save button downloads a copy. It does not replace the browser save.
 
 Use an SDK built with `scripts/package.py --checker`. Open Settings and help
 and select **Type check on save**. Ctrl/Cmd+S saves the module and starts its
-check. The editor shows progress and results below the source. Select a
-diagnostic to go to its source range.
+check. The editor underlines diagnostics in the checked source. Hover over
+an underline to read the message, or select a diagnostic below the editor
+to go to its source range. Editing the source clears its old marks.
+Hover over a checked expression or name to see its inferred type. Save
+after an edit to refresh the type information.
 
 The first check loads the checker in a separate worker. Later saves reuse it.
 The REPL has its own worker and session. Clear the setting to stop the checker
