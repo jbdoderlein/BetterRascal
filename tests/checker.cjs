@@ -100,6 +100,16 @@ async function main() {
       await status.filter({hasText: 'Main.rsc · No errors'}).waitFor();
     }
     assert.deepEqual(modelRequests, [], 'Modules without imports fetch no type models.');
+    await setSource('module Main\n\nint increment(int n) = n + 1;\n\nint x = increment("yo");');
+    await save();
+    await status.filter({hasText: /No errors|\d+ errors?|Cannot check/}).waitFor();
+    assert.equal(await status.textContent(), 'Main.rsc · 1 error');
+    await page.getByRole('button', {name: /Argument 0 should have type `int`, found `str`/}).click();
+    const argument = await page.evaluate(() => {
+      const {doc, selection} = editors[current_editor()].view.state;
+      return doc.sliceString(selection.main.from, selection.main.to);
+    });
+    assert.equal(argument, '"yo"', 'Select the incorrect argument.');
     await setSource('module Main\nimport Map;\npublic set[int] keys(map[int,str] input) = domain(input);\n');
     await save();
     await status.filter({hasText: 'Main.rsc · No errors'}).waitFor();
