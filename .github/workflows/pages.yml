@@ -14,9 +14,9 @@ concurrency:
 
 env:
   RUNTIME_REPOSITORY: jbdoderlein/rascal-wasm-interpreter
-  RUNTIME_RELEASE: v0.1.11
-  RUNTIME_ARCHIVE: rascal-wasm-runtime-0.1.11.tar.gz
-  RUNTIME_SHA256: f2b888f8cffa8b787e927ba557037079542a3b10a77ae2a16b2970fdb4e2d1f2
+  RUNTIME_RELEASE: v0.1.12
+  RUNTIME_ARCHIVE: rascal-wasm-runtime-0.1.12.tar.gz
+  RUNTIME_SHA256: 23087f513a44aa3222fe90b848f5bc23d55482d1fe9c6986a46a4577351f29f1
 
 jobs:
   build:
