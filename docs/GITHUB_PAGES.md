@@ -7,7 +7,7 @@ All deployed files are public, including JavaScript, Wasm, Rascal sources, and a
 ## Deployment
 
 `.github/workflows/pages.yml` builds and deploys `dist/` on pushes to `main` and on manual runs.
-It downloads the private `v0.1.13` runtime release and checks its archive hash before extraction.
+It downloads the private `v0.1.14` runtime release and checks its archive hash before extraction.
 This SDK includes the checker. Enable **Type check on save** in Settings and help to use it.
 The default deployment has no optional library packs.
 
