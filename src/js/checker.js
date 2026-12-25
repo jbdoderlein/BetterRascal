@@ -40,6 +40,7 @@ export class SavedModuleChecker {
     this.abort.signal.throwIfAborted();
     this.runtime = new RascalRuntime({
       wasmURL,
+      preparedModules: new URL('./modules.prepared', this.workspaceURL).href,
       projectRoots: {'checker-models': new URL('./models/', this.workspaceURL).href},
     });
     this.runtime.onFatal = () => { this.workspace = null; this.runtime = null; };
