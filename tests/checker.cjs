@@ -119,7 +119,7 @@ async function main() {
     await type.waitFor({state: 'hidden'});
     assert.equal(workers.length, 2, 'Later saves reuse the checker worker.');
     assert.equal(checkerRequests.length, 1, 'Reuse the loaded checker sources.');
-    for (const source of [example, '\n' + example + '\nalias A = int;\n// End of module.\n']) {
+    for (const source of [example, example + "\n// Don't stop at an apostrophe.\n", '\n' + example + '\nalias A = int;\n// End of module.\n']) {
       await setSource(source);
       await save();
       await status.filter({hasText: 'Main.rsc · No errors'}).waitFor();

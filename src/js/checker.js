@@ -2,7 +2,7 @@ const commandSource = 'checker:///saved-module';
 const sourcePrefix = 'memory://browser-checker';
 
 function literal(text) {
-  return JSON.stringify(text).replace(/[<>]/gu, character => '\\' + character);
+  return JSON.stringify(text).replace(/[<>']/gu, character => '\\' + character);
 }
 
 async function workspaceAt(url, signal) {
